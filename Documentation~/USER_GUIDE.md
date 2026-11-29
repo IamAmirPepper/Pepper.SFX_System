@@ -1,8 +1,10 @@
 # SFX System — User Guide
 
-**Version:** 3.1.2
+**Version:** 3.1.3
+
 **Unity Compatibility:** 6000.0.48f1 and above
-**Last Updated:** October 2026
+
+**Last Updated:** November 2026
 
 ---
 
@@ -60,20 +62,20 @@ void PlayFootstep()
 ## 2. Quick Start
 
 **The Welcome window** opens the first time you open a project with Pepper.SFX in it (and once after each update). Its
-**Add Audio Manager** and **Open Sound Builder (Simple)** buttons do Method 1's first two steps, and it shows the code
-for the third. Open it any time from `Window > PepperSFX > Setup > Welcome`; untick its "Show this window…" box if you
+**Add Audio Manager** (then **Create Master Bus**) and **Open Sound Builder (Simple)** buttons do Method 1's first two
+steps, and it shows the code for the third. Open it any time from `Window > PepperSFX > Setup > Welcome`; untick its "Show this window…" box if you
 don't want it to open by itself.
 
 ### Choose Your Path
 
 Pick the setup method that fits your workflow:
 
-#### Method 1: Quick Wizard ⭐ (2 minutes)
+#### Method 1: Sound Builder (Simple) ⭐ (2 minutes)
 **Best for:** Beginners, rapid prototyping
 **Time:** 2 minutes
 **Skill:** Easy
 
-[Jump to Quick Wizard](#method-1-quick-wizard)
+[Jump to Sound Builder (Simple)](#method-1-sound-builder-simple)
 
 #### Method 2: Manual Setup (10 minutes)
 **Best for:** Learning the system, custom control
@@ -91,14 +93,15 @@ Pick the setup method that fits your workflow:
 
 ---
 
-### Method 1: Quick Wizard
+### Method 1: Sound Builder (Simple)
 
 **The absolute fastest way to add sounds - perfect for beginners!**
 
 #### Step 1: Add AudioManager to Scene (30 seconds)
 1. Create empty GameObject in your scene
 2. Add `AudioManager` component
-3. Done! (Auto-configures itself)
+3. Click **Create Master Bus** at the bottom of its Inspector: the top of your mix, which every bus and sound goes into (§6.10)
+4. Done! (Auto-configures itself)
 
 #### Step 2: Create Sound Assets (1 minute)
 1. In Unity menu: `Window > PepperSFX > Authoring > Sound Builder (Simple)`
@@ -116,19 +119,22 @@ Pick the setup method that fits your workflow:
    - **Switch** - Switch-based selection
    - **Blend** - RTPC-driven real-time blending
 5. Add one or more AudioClips
-6. Configure advanced options if needed (pitch/volume randomization, 3D settings)
-7. Click **"Create Complete Sound Setup"**
+6. **Bus:** create a new bus (it goes into the master bus, or into the bus you put in **Goes Into**), use an existing one, or **None: play on the master bus**. The master bus itself can't be picked here, and the Sound Builders never make it: the Audio Manager does (with no master yet, the window has a **Create Master Bus** button)
+7. Configure advanced options if needed (pitch/volume randomization, 3D settings)
+8. Click **"Create Complete Sound Setup"**
 
 There are no presets: you set each option yourself, and the defaults suit a simple 2D sound effect.
 
-✅ Done! The wizard creates:
-- AudioBus (with custom name)
+> The full version's **Sound Builder (Advanced)** shows every setting of the event, container and bus before they are made (§10.10).
+
+✅ Done! Sound Builder (Simple) creates:
+- AudioBus (with custom name; none when Bus is None)
 - Container (any type: Routing, Random, Sequence, Switch, or Blend)
 - AudioEvent (with selectable action type)
 - All references pre-filled
 
 💡 **Pro Tips:**
-- The wizard auto-detects selected audio clips and suggests batch import for multiple selections
+- It picks up the audio clips selected in the Project window when it opens, and suggests Batch Import for several
 - Use "Auto-Create Standard Folder Structure" to set up all required folders
 - Routing containers can layer multiple clips for complex sounds (e.g., gunshot with shell eject)
 
@@ -148,6 +154,8 @@ public class MyScript : MonoBehaviour
 ```
 
 Drag the created AudioEvent into the script field, and you're done!
+
+> **Where you listen from.** In Play mode Pepper warns once, "No listening point is registered", and uses the scene's AudioListener. That's fine to start with. To tell it where you listen from (usually the camera), call `AudioManager.Instance.AddListeningPoint(cameraTransform)` once, in the camera's `Start` say (§9.3, Listening Points).
 
 **What's Next?** See the [Cookbook](#3-cookbook) chapter for more recipes or jump to [Troubleshooting](#troubleshooting).
 
@@ -170,6 +178,8 @@ Drag the created AudioEvent into the script field, and you're done!
 - Max Virtual Voices: 64
 - Enable LOD: ✓
 
+5. Click **Create Master Bus** at the bottom of its Inspector and save the bus it makes (as `Assets/Audio/Buses/MasterBus.asset`, say). Every bus you make goes into it unless you give it another parent, and every sound with no Target Bus plays on it: one place for the whole mix's volume, mute and pause (§6.10).
+
 Occlusion is opted into per-container via the `Use Occlusion` toggle on AudioContainer assets, not via a global AudioManager switch — see the Occlusion chapter in the Manual.
 
 **Important:** AudioManager persists between scenes automatically via `DontDestroyOnLoad`, as long as **Persist Across Scenes** is on (the default) and its GameObject is at the top of the hierarchy: Unity keeps only root objects. To keep it under another object (a scene that is never unloaded, a client-only root), turn Persist Across Scenes off; it then belongs to its own scene.
@@ -186,7 +196,7 @@ Or manually create:
 Assets/Audio/
 ├── Resources/
 │   └── Audio/
-│       ├── Events/    ← AudioEvents MUST go here
+│       ├── Events/    ← AudioEvents (to post them by name)
 │       └── States/    ← AudioStates MUST go here
 ├── Containers/        ← Container assets
 ├── Buses/             ← Bus assets
@@ -196,7 +206,7 @@ Assets/Audio/
     └── Ambience/
 ```
 
-**Why Resources folder?** AudioManager auto-loads Events and States from `Resources/Audio/Events` and `Resources/Audio/States` at startup. (See the [Migration](#5-migration) chapter to skip this requirement via `AudioEventRegistry`.)
+**Why Resources folder?** With no `AudioEventRegistry` in the project, AudioManager loads Events and States from `Resources/Audio/Events` and `Resources/Audio/States` at startup, so it can find them by name. States must be found that way (`SetState` takes a name). An event posted from a field, as in Step 6, plays wherever it is: only posting it by name or id (`AudioManager.PostEvent`) needs it there. (See the [Migration](#5-migration) chapter to skip this requirement via `AudioEventRegistry`.)
 
 ---
 
@@ -208,12 +218,12 @@ Assets/Audio/
 4. Select it and configure in the Inspector:
    - **Bus Name:** "SFX"
    - **Volume Db:** 0
-   - **Parent Bus:** (leave empty for now)
+   - **Parent Bus:** (leave empty: it goes into the master bus)
    - **Mixer Group:** (optional)
 
 **What just happened?** You created a volume control group for sound effects. Later you can adjust all SFX together.
 
-💡 **Tip:** The Quick Wizard creates this automatically in its Complete Setup mode.
+💡 **Tip:** Sound Builder (Simple) creates this automatically in its Complete Setup mode.
 
 ---
 
@@ -224,7 +234,7 @@ Assets/Audio/
 3. Name it: "TestSound_RC"
 4. Select it and configure in the Inspector:
    - **Container Name:** "TestSound"
-   - **Audio Clips:** Drag in 1-3 AudioClips from your project
+   - **Entries:** Add 1-3, and drag an AudioClip from your project into each one's Clip
    - **Volume:** 1.0
    - **Loop:** ☐ (unchecked)
 
@@ -264,7 +274,7 @@ Assets/Audio/
 
 **What just happened?** You created an event that plays your container through the SFX bus when triggered.
 
-⚠️ **Important:** The Inspector will show a warning if the event is not in the Resources folder. Click the "Move to Resources" button if you see this warning.
+**Where the event lives:** Step 6 posts it from a field, which works wherever the event is. The Inspector notes when it can't be found by name; that matters only for posting it by name or id (`AudioManager.PostEvent`). Its **Move to Resources/Audio/Events/** button fixes that, or use an `AudioEventRegistry` ([Migration](#5-migration)).
 
 ---
 
@@ -298,6 +308,8 @@ public class TestAudio : MonoBehaviour
 4. Press **Play** in Unity
 5. Press **Spacebar** to hear your sound!
 
+> `Input.GetKeyDown` is Unity's old Input Manager. If the project uses only the new Input System (Project Settings > Player > Active Input Handling), it throws an error: write `Keyboard.current.spaceKey.wasPressedThisFrame` instead (with `using UnityEngine.InputSystem;`), or set Active Input Handling to Both.
+
 ---
 
 ### 🎉 Congratulations!
@@ -311,17 +323,19 @@ You've successfully set up the complete audio pipeline:
 ### Troubleshooting
 
 #### "AudioEvent not playing!"
-**Check Inspector warnings:**
-- Open your AudioEvent asset
-- Look for red/yellow warning boxes
-- If it says "NOT in Resources folder" → Click "Move to Resources/Audio/Events/"
+**Check the Console and the Inspector:**
+- Is the event in your script's field? An empty one gives a NullReferenceException in Step 6's script.
+- Look in the Console for a warning from Pepper (no Audio Manager in the scene, for example).
+- Open your AudioEvent asset and look for red/yellow warning boxes.
+- The Resources folder matters only when you post the event by name or id (`AudioManager.PostEvent`): an event in a field plays wherever it is.
 
 #### "AudioManager not found!"
 - Ensure AudioManager is in scene
 - Check it persists: with Persist Across Scenes on (the default) it is kept across scenes, but only if its GameObject is a root (Unity warns otherwise). Under a parent, turn Persist Across Scenes off and keep it in a scene that stays loaded.
 
 #### "No AudioEvents found in Resources/Audio/Events"
-- Events MUST be in `Assets/Audio/Resources/Audio/Events/` folder
+- Only a warning: with no `AudioEventRegistry`, the Audio Manager looks there for events to post by name or id, and found none. Events posted from a field play anyway.
+- To post events by name, put them in `Assets/Audio/Resources/Audio/Events/`
 - OR use the [AudioEventRegistry system](#5-migration)
 
 #### Sound Too Quiet/Loud?
@@ -424,12 +438,12 @@ AudioManager.Instance.TransitionRTPC("CombatIntensity", 1.0f, duration: 2f);
 
 | Method | Best For | Setup Time | Flexibility | Learning |
 |--------|----------|------------|-------------|----------|
-| **Quick Wizard** | Beginners, rapid prototyping | 2 min | Low | Easy |
+| **Sound Builder (Simple)** | Beginners, rapid prototyping | 2 min | Low | Easy |
 | **Manual Setup** | Learning system, custom control | 10 min | Medium | Best |
 | **Registry System** | Large projects, no Resources | 15 min | High | Advanced |
 
 **Recommendation:**
-- **New users:** Start with Quick Wizard
+- **New users:** Start with Sound Builder (Simple)
 - **Learning the system:** Use Manual Setup
 - **After 10+ sounds:** Consider Registry System (see [Migration](#5-migration))
 
@@ -437,17 +451,17 @@ AudioManager.Instance.TransitionRTPC("CombatIntensity", 1.0f, duration: 2f);
 
 ### Key Concepts to Remember
 
-1. **Events are in Resources** - Must be in `Assets/Audio/Resources/Audio/Events/` to auto-load (or use registry)
+1. **Events posted by name are in Resources** - An event in a field plays wherever it is; to post it by name or id it must be in `Assets/Audio/Resources/Audio/Events/` (or in the registry)
 2. **States are in Resources** - Must be in `Assets/Audio/Resources/Audio/States/` to auto-load (or use registry)
 3. **One AudioManager per project** - It persists between scenes
-4. **Buses use dB** - 0 dB = no change, -6 dB ≈ half as loud, -80 dB = silence
+4. **Buses use dB** - 0 dB = no change, -6 dB ≈ half the level, -80 dB = silence
 5. **Voice limit** - 32 real voices by default (configurable)
 
 ---
 
-### 🆕 Ambient Propagation (v2.3.0)
+### Optional: Ambient Propagation
 
-The SFX System now ships with an **optional** zone/portal-based ambient propagation subsystem. Use it when you want ambient beds (rain, wind, machinery) to route *through geometry* — muffled through a closed door, swelling as it opens, heard *from the window* when the listener is in another room.
+The SFX System ships with an **optional** zone/portal-based ambient propagation subsystem. Use it when you want ambient beds (rain, wind, machinery) to route *through geometry* — muffled through a closed door, swelling as it opens, heard *from the window* when the listener is in another room.
 
 Propagation is **additive** — it doesn't touch the SFX event pipeline you just learned. Skip this section if your project only plays discrete SFX.
 
@@ -529,7 +543,7 @@ This section is organized around tasks, not features. Each recipe walks one outc
 ##### Step 1: Create AudioManager (2 min)
 
 1. Create empty GameObject in scene: "AudioManager"
-2. Add component: `AudioManager` (Add Component → PepperSFX → Audio Manager)
+2. Add component: `AudioManager` (Add Component > PepperSFX > Audio Manager)
 3. Configure Inspector:
    - Master Volume: 1.0
    - Max Real Voices: 32
@@ -537,6 +551,7 @@ This section is organized around tasks, not features. Each recipe walks one outc
    - Enable LOD: ✓
 
    Occlusion is opted into per-container (see the `Use Occlusion` toggle on AudioContainer assets), not via a global AudioManager switch.
+4. From your camera's code, call `AudioManager.Instance.AddListeningPoint(cameraTransform)` once (§9.3, Listening Points). Without it Pepper uses the scene's AudioListener and warns once, "No listening point is registered".
 
 ##### Step 2: Create Folder Structure (2 min)
 
@@ -546,7 +561,7 @@ Right-click in Project, create folders:
 Assets/
 ├── Resources/
 │   └── Audio/
-│       ├── Events/  ← AudioEvents MUST go here
+│       ├── Events/  ← AudioEvents (to post them by name)
 │       └── States/  ← AudioStates MUST go here
 └── Audio/
     ├── Containers/  ← Container assets
@@ -559,36 +574,34 @@ Assets/
 
 ##### Step 3: Create Master Bus (1 min)
 
-1. Right-click `Buses/` → Create → PepperSFX → Buses → Audio Bus
-2. Name: "Master_Bus"
+1. Select the Audio Manager and click **Create Master Bus** at the bottom of its Inspector; save it in `Buses/` as "Master_Bus"
+2. It is named "Master", ticked **Master Bus** and set on the Audio Manager. Every bus with no Parent Bus goes into it (§6.10)
 3. Inspector:
-   - Bus Name: "Master"
    - Volume Db: -3
-   - Parent Bus: (none)
 
 ##### Step 4: Create SFX Bus (1 min)
 
-1. Right-click `Buses/` → Create → PepperSFX → Buses → Audio Bus
+1. Right-click `Buses/` > Create > PepperSFX > Buses > Audio Bus
 2. Name: "SFX_Bus"
 3. Inspector:
    - Bus Name: "SFX"
    - Volume Db: 0
-   - Parent Bus: Master_Bus
+   - Parent Bus: (empty: the master bus)
 
 ##### Step 5: Create First Container (2 min)
 
-1. Right-click `Containers/` → Create → PepperSFX → Containers → Routing Container
+1. Right-click `Containers/` > Create > PepperSFX > Containers > Routing Container
 2. Name: "Test_Click_RC"
 3. Inspector:
    - Container Name: "TestClick"
-   - Audio Clips: Drag in a sound
+   - Entries: add one and drag a sound into its Clip
    - Volume: 1.0
    - Enable Volume Randomization: ✓ (Min: -1, Max: 1)
    - Enable Pitch Randomization: ✓ (Min: -50, Max: 50)
 
 ##### Step 6: Create First Event (2 min)
 
-1. Right-click `Assets/Resources/Audio/Events/` → Create → PepperSFX → Audio Event
+1. Right-click `Assets/Resources/Audio/Events/` > Create > PepperSFX > Audio Event
 2. Name: "Play_TestClick"
 3. Inspector:
    - Event Name: "Play_TestClick"
@@ -610,17 +623,16 @@ Assets/
 
 ⚙️ **Setup:**
 
-**Create Master Bus:**
+**Create Master Bus:** the Audio Manager's **Create Master Bus** button (or tick **Master Bus** on a bus you have)
 - Name: Master_Bus
 - Bus Name: "Master"
 - Volume Db: -3
-- Parent: (none)
 
 **Create SFX Bus:**
 - Name: SFX_Bus
 - Bus Name: "SFX"
 - Volume Db: 0
-- Parent: Master_Bus
+- Parent: (empty: the master bus)
 
 **Create SFX Sub-Buses:**
 
@@ -667,8 +679,8 @@ Assets/
 - Volume Db: 0
 - Enable Ducking: ✓
 - Ducking Targets:
-  - Music_Bus, Amount: 0.7
-  - SFX_Bus, Amount: 0.5
+  - Music_Bus, Duck Amount: -6 dB
+  - SFX_Bus, Duck Amount: -3 dB
 
 **Final Hierarchy:**
 ```
@@ -699,7 +711,7 @@ Master (-3dB)
 ##### Asset Setup
 
 **1. Create Container:**
-- Right-click `Containers/UI/` → Create → Random Container
+- Right-click `Containers/UI/` > Create > PepperSFX > Containers > Random Container
 - Name: "UI_ButtonClick_RnC"
 - Inspector:
   - Audio Clips: Add 2-3 click sound variations
@@ -710,7 +722,7 @@ Master (-3dB)
   - Enable Pitch Randomization: ✓ (Min: -50, Max: 50)
 
 **2. Create Event:**
-- Right-click `Assets/Resources/Audio/Events/UI/` → Create → Audio Event
+- Right-click `Assets/Resources/Audio/Events/UI/` > Create > PepperSFX > Audio Event
 - Name: "Play_UI_ButtonClick"
 - Inspector:
   - Event Name: "Play_UI_ButtonClick"
@@ -718,6 +730,7 @@ Master (-3dB)
   - Max Instances: 2
   - Steal Behavior: Oldest
   - Cooldown: 0.05
+  - Time: Unscaled (so the cooldown runs while a pause menu has the time scale at 0; on Scaled, a click would play once per pause)
   - Actions → Size: 1
   - Action [0]:
     - Type: Play
@@ -905,7 +918,7 @@ public class AudioSettingsMenu : MonoBehaviour
 ##### Asset Setup
 
 **1. Create Container:**
-- Create → Random Container
+- Create > PepperSFX > Containers > Random Container
 - Name: "Player_Footsteps_RnC"
 - Inspector:
   - Audio Clips: Add 6-8 footstep sounds
@@ -919,7 +932,7 @@ public class AudioSettingsMenu : MonoBehaviour
   - Max Distance: 15
 
 **2. Create Event:**
-- Create → Audio Event
+- Create > PepperSFX > Audio Event
 - Name: "Play_Player_Footstep"
 - Inspector:
   - Priority: High
@@ -988,7 +1001,7 @@ public class PlayerFootsteps : MonoBehaviour
 - Volume: 0.65
 
 **2. Create Switch Container:**
-- Create → Switch Container
+- Create > PepperSFX > Containers > Switch Container
 - Name: "Player_Footsteps_Switch_SwC"
 - Inspector:
   - Switch Group Name: "Surface_Type"
@@ -1361,11 +1374,12 @@ public class ProjectileImpact : MonoBehaviour
         // Set switch
         AudioManager.Instance.SetSwitch("ImpactMaterial", material);
 
-        // Play impact sound at contact point
+        // Play impact sound at contact point. Not posted on the projectile: a 3D sound posted on an
+        // object is attached to it, and the projectile is destroyed below, which would cut the sound.
         if (impactEvent != null && collision.contacts.Length > 0)
         {
             Vector3 impactPoint = collision.contacts[0].point;
-            impactEvent.Post(gameObject, impactPoint);
+            impactEvent.Post(null, impactPoint);
         }
 
         // Spawn VFX
@@ -1426,14 +1440,14 @@ public class SurfaceIdentifier : MonoBehaviour
 
 **Intro:**
 - Routing Container: "Music_MainTheme_Intro_RC"
-- Audio Clips: [Intro clip]
+- Entries: [Intro clip]
 - Loop: ☐ (no loop)
 - Volume: 1.0
 - Is3D: ☐ (2D)
 
 **Loop:**
 - Routing Container: "Music_MainTheme_Loop_RC"
-- Audio Clips: [Loop clip]
+- Entries: [Loop clip]
 - Loop: ✓ (loop enabled)
 - Volume: 1.0
 - Is3D: ☐ (2D)
@@ -1567,7 +1581,7 @@ This needs the intro's container to have no pitch randomization (a pitch change 
 - Blend Container: "Music_Dynamic_Combat_BC"
 - Blend Parameter Name: "CombatIntensity"
 - Volume: 1.0
-- Loop: ✓
+- Loop Mode: From Layers (the default: the layers loop)
 
 **Blend Entries:**
 
@@ -1706,11 +1720,11 @@ public class DynamicCombatMusic : MonoBehaviour
 
 ### Rhythmic SFX
 
-Use `BeatScheduler` (`AudioSystem.BeatScheduler`, MonoBehaviour in `RunTime/Utilities/`) for any SFX whose **rate must vary at runtime without changing pitch**: heartbeats, metronomes, clocks, sonar pings, reactor pulses. Instead of time-stretching one long clip (which shifts pitch), it re-posts a one-shot AudioEvent on a `60 / BPM` interval, anchored to `AudioSettings.dspTime` for stable cadence.
+Use `BeatScheduler` (`AudioSystem.BeatScheduler`, MonoBehaviour in `RunTime/Utilities/`) for any SFX whose **rate must vary at runtime without changing pitch**: heartbeats, metronomes, clocks, sonar pings, reactor pulses. Instead of speeding up one long clip (which raises its pitch with its tempo), it re-posts a one-shot AudioEvent on a `60 / BPM` interval, anchored to `AudioSettings.dspTime` for stable cadence.
 
 #### Recipe: Stress-Driven Heartbeat
 
-📋 **What:** Heartbeat whose BPM rises as the player sees an enemy or takes damage, with no pitch artefacts.
+📋 **What:** Heartbeat whose BPM rises as the player sees an enemy or takes damage, with no pitch artifacts.
 
 🎯 **Use Case:** Horror / survival / stealth — "I just saw something". Same pattern works for clock tension, reactor meltdown, alert pulse.
 
@@ -1728,7 +1742,7 @@ Use `BeatScheduler` (`AudioSystem.BeatScheduler`, MonoBehaviour in `RunTime/Util
 
 **2. Create Event:**
 - Event: "Heartbeat_Thump"
-- Priority: Medium-High (don't let combat SFX starve it)
+- Priority: High (don't let combat SFX starve it)
 - Max Instances: 4 (lets overlap at panic BPM without voice-stealing the ongoing thump)
 - Actions: Play SFX_Heartbeat_Thump_RnC → Player_SFX_Bus
 
@@ -1754,23 +1768,26 @@ public class StressHeartbeat : MonoBehaviour
     [SerializeField] private float calmBpm = 60f;
     [SerializeField] private float panicBpm = 160f;
     [SerializeField] private float smoothing = 2f; // BPM ramp rate
+    [SerializeField] private float spikeFade = 0.25f; // how fast a Spike() fades, per second
 
     [Header("Stress Inputs")]
     [SerializeField] private float sightRadius = 15f;
     [SerializeField] private LayerMask enemyMask;
 
     private float currentStress;  // 0..1, internal
-    private float targetStress;
+    private float extraStress;    // from Spike(), fading out
 
     private void Update()
     {
-        // 1. Compute target stress from game state.
-        targetStress = ComputeStress();
+        // 1. Target stress from game state, plus what's left of any spike.
+        extraStress = Mathf.MoveTowards(extraStress, 0f, spikeFade * Time.deltaTime);
+        float targetStress = Mathf.Clamp01(ComputeStress() + extraStress);
 
         // 2. Smooth it so BPM ramps instead of snapping.
         currentStress = Mathf.MoveTowards(currentStress, targetStress, smoothing * Time.deltaTime);
 
-        // 3. Drive the scheduler. The NEXT beat uses this BPM; the one already queued fires at the old rate — this is musically natural.
+        // 3. Drive the scheduler. Each beat comes one interval of the current BPM after the last,
+        //    so the cadence follows the ramp.
         heartbeat.Bpm = Mathf.Lerp(calmBpm, panicBpm, currentStress);
     }
 
@@ -1788,8 +1805,8 @@ public class StressHeartbeat : MonoBehaviour
     }
 
     // Call these from your damage / sanity / stealth systems.
-    public void Spike(float amount)    => targetStress = Mathf.Clamp01(targetStress + amount);
-    public void ForceCalm()            => targetStress = 0f;
+    public void Spike(float amount)    => extraStress = Mathf.Clamp01(extraStress + amount);
+    public void ForceCalm()            { extraStress = 0f; currentStress = 0f; }
 }
 ```
 
@@ -1925,14 +1942,17 @@ public class CampfireAudio : MonoBehaviour
         }
     }
 
-    void OnDisable()
+    // Put the fire out with a fade, then remove it. The sound plays from a voice attached to this
+    // object, so disabling or destroying the campfire first would cut it without the fade.
+    public void PutOut(float fadeTime = 1f)
     {
-        StopFire(0.5f);
+        StopFire(fadeTime);
+        Destroy(gameObject, fadeTime);
     }
 
-    void OnDestroy()
+    void OnDisable()
     {
-        StopFire(0.2f);
+        StopFire(0f);   // disabled or destroyed without PutOut: the sound stops with it
     }
 
     void OnDrawGizmos()
@@ -1972,7 +1992,8 @@ public class CampfireAudio : MonoBehaviour
 - Inspector:
   - State Name: "Normal"
   - State Group: "Location"
-  - (Leave all properties empty/default)
+  - Bus Volumes: none. Setting Normal takes away Underwater's offsets (below), so the buses go back to their own levels.
+  - RTPC Values: [0] Parameter: "Underwater", Value: 0.0. A state puts nothing else back: without this, the value stays at 1 after the player leaves the water.
 
 **Underwater State:**
 - Audio State: "State_Underwater"
@@ -1980,6 +2001,7 @@ public class CampfireAudio : MonoBehaviour
 - Inspector:
   - State Name: "Underwater"
   - State Group: "Location"
+  - Bus Volume Mode: **Offset**. The values below move each bus by that much and go back when another state in the group is set. On Set Level, the default, they would become the buses' levels and stay after the player leaves the water (Manual §7.2).
 
 **Bus Volumes:**
 - [0] Bus: SFX_Bus, Volume Db: -9
@@ -1993,6 +2015,8 @@ public class CampfireAudio : MonoBehaviour
 - [0] Parameter: "Underwater", Value: 1.0
 
 > A state sets the **global** value of a parameter, by name. To give it a range and a default, create a Parameter asset whose Parameter Name is "Underwater": the state and the asset share one value. Underwater is the same for every sound, so a global value is right here; per-object values go on an Audio Emitter (Manual §3.4).
+
+**Muffling.** The volumes make the mix quieter, not muffled. For the muffled sound, give SFX_Bus and Music_Bus a Mixer Group each, press **Add Low Pass to Mixer Group** in each bus's Inspector, and add a Parameter Curve on "Underwater" to each: Low Pass, 0 → 22000 Hz, 1 → 800 Hz (Manual §6.6). The state's RTPC value then sweeps the cutoff over its transition time.
 
 **2. Create Underwater Ambience:**
 - Routing Container: "Ambience_Underwater_RC"
@@ -2142,7 +2166,7 @@ public class UnderwaterVolume : MonoBehaviour
 
 > **Each car has its own RPM.** The car posts its engine on its own **Audio Emitter** and sets the value there, so two cars playing this Blend each follow their own RPM. A value set globally (`SetRTPC("EngineRPM", ...)` or `AudioManager.SetParameter`) reaches only engines whose emitter has no value of its own. See Manual §3.4.
 
-> **Engine loops recorded at known RPMs?** Use the parameter in real RPM (Min 0, Max 8000, Unit "RPM"), set each layer's **Root Value** to the RPM it was recorded at, switch the Blend's **Layout** to **Regions**, press **Auto Layout**, and set **Pitch Follow Parameter** to the same parameter. Every layer then crossfades at the right RPM and is pitched by RPM ÷ its recording, so the layers stay in tune with each other. In the script below, write the car's real RPM instead of the 0–1 value (`targetRPM` from the engine model, `idleRPM` in RPM, say 900) and untick **Modulate Pitch**: Pitch Follow does the pitching. See Manual §4.6. The **Engine Builder** (Manual §10.8) builds this whole tree, with on-load and off-load sets, from the selected loops, and **Detect Root Values** (§10.7) measures each loop's RPM.
+> **Engine loops recorded at known RPMs?** Use the parameter in real RPM (Min 0, Max 8000, Unit "RPM"), set each layer's **Root Value** to the RPM it was recorded at, switch the Blend's **Layout** to **Regions**, press **Auto Layout**, and set **Pitch Follow Parameter** to the same parameter. Every layer then crossfades at the right RPM and is pitched by RPM ÷ its recording, so the layers stay in tune with each other. In the script below, write the car's real RPM instead of the 0–1 value (`targetRPM` from the engine model, `idleRPM` in RPM, say 900) and untick **Modulate Pitch**: Pitch Follow does the pitching. See Manual §4.6. The **Engine Designer** (full version, Manual §10.7.2) builds this whole tree, with on-load and off-load sets, from the selected loops, and **Detect Root Values** (§10.7.1) measures each loop's RPM.
 
 **Entry [0] - Idle:**
 - Container: Engine_Idle_RC
@@ -2257,7 +2281,82 @@ public class VehicleEngineAudio : MonoBehaviour
 
 > **Why no `OnDestroy`:** an earlier version posted a stop event there. A Stop action only stops its own event's sounds, so a separate stop event never reached the engine, and a `Stop(0.5f)` from `OnDestroy` can't fade voices that are destroyed with the car on the same frame. The emitter's On Disable = Stop does both jobs.
 
-**Tuning by ear:** open **Window > PepperSFX > Authoring > Audition** with the engine Blend selected, press Play and **Sweep** the RPM (say 900 → 7000 over 4 s, back and forth) while you adjust regions and root values in the Inspector; the Layers table shows each band's level and pitch (§10.5).
+**Tuning by ear:** open **Window > PepperSFX > Authoring > Audition** with the engine Blend selected, press the Audition's **Play** button (no need to enter Play mode) and **Add Sweep** for the RPM (say 900 → 7000 over 4 s, Back And Forth) while you adjust regions and root values in the Inspector; the Layers table shows each band's level and pitch (§10.5).
+
+---
+
+### Moving Sounds Without Parameters
+
+> **Full version.** Modulators are in the full version of Pepper. The free version plays these sounds without them.
+
+A **modulator** moves a container's volume, pitch or a filter over time on its own: a siren's wail, a torch's flicker, a
+charge that opens up. No parameter, no code. They're in the container's Inspector, under Parameter Curves (§4.1,
+Modulators).
+
+#### Recipe: A Siren's Wail
+
+📋 **What:** A looping siren tone that sweeps up and down.
+
+🎯 **Use Case:** Sirens, alarms, a wobbling sci-fi tone, a singer's held note (with the Vibrato preset as it comes).
+
+1. **Select the siren's container:** a Random Container with the looping tone, Loop on.
+2. **+ Add > Vibrato** in its **Modulators** section. It reads *Pitch · LFO, sine · 5.5 Hz · −20 to +20 cents · fades in
+   over 0.3 s*: a singer's vibrato.
+3. **Make it a wail:** open it and set **Shape** Triangle, **Rate** 0.5 Hz, **From** −300 cents, **To** +300 cents and
+   **Fade In** 0. The graph shows two seconds of it.
+4. **▶ Listen** (top of the section) plays it with a playhead on the graph, outside Play mode too. Adjust while it plays.
+
+✅ **Result:** post the event as usual. Every siren posted wails by itself, and all its sounds (a Blend's layers too) wail
+together.
+
+#### Recipe: A Torch's Flicker
+
+📋 **What:** A fire loop whose level and brightness flicker unpredictably.
+
+🎯 **Use Case:** Torches, campfires, faulty neon, an old radio.
+
+1. **+ Add > Flicker** on the fire loop's container: *Volume · Random, steps · 12 Hz · 0 to −8 dB*.
+2. **+ Add > Empty > Random**, then set **Target** Low Pass (Hz), **Movement** Drift, **Rate** 1.5 Hz, **From** 6000 Hz,
+   **To** 2500 Hz: the flame dulls and brightens slowly under the flicker.
+
+✅ **Result:** two torches side by side flicker differently: each play moves its own way. In multiplayer, a networked post's
+flicker is the same on every player.
+
+#### Recipe: A Charge-Up That Opens
+
+📋 **What:** A charging hum that opens up and grows while the button is held, and dies away when it's let go.
+
+🎯 **Use Case:** Charged shots, a power-up winding up, a jump pad building.
+
+1. **+ Add > Filter Sweep** on the hum's container (looping): *Low Pass · Envelope · 300 Hz to 8 kHz in 1 s · when
+   stopped, 300 Hz in 0.5 s*. Set **Attack** to your charge time, say 2 s.
+2. **+ Add > Swell**: *Volume · Envelope · −40 dB to 0 dB in 1.5 s · when stopped, −60 dB in 1 s*. Set its **Attack** to 2 s
+   too, and its **Release** to 0.5 s.
+3. **Post on press, stop on release:**
+
+```csharp
+using AudioSystem;
+using UnityEngine;
+
+public class ChargeSound : MonoBehaviour
+{
+    [SerializeField] private AudioEvent chargeEvent;
+    private AudioHandle charge;
+
+    public void OnChargeStart() => charge = chargeEvent.Post(gameObject);
+
+    // The envelopes' Release plays out (the filter closes, the level falls), then the sound ends.
+    public void OnChargeRelease()
+    {
+        charge?.Stop();
+        charge = null;
+    }
+}
+```
+
+✅ **Result:** the hum opens and swells while held; let go at any point and it closes and falls away over half a second
+from wherever it had got to. `Stop()`'s own 0.1 s fade comes at the end of the release. To cut it at once instead, use a
+fade-free cut such as Stop All Sounds or the container's `StopImmediate()` (§4.1, Stopping and Release).
 
 ---
 
@@ -2302,7 +2401,7 @@ There's no multi-position setting on the event. Posting it with `PostMultiPositi
 
 **Auto (Recommended):**
 - Select NightclubSpeakers
-- Inspector → Context Menu → "Create 8 Child Emitters (Circle Pattern)"
+- In the Inspector, the component's context menu (⋮) > "Create 8 Child Emitters (Circle Pattern)"
 - Adjust radius and positions as needed
 
 **Manual:**
@@ -2342,7 +2441,10 @@ public class NightclubAudio : MonoBehaviour
     {
         if (musicEvent != null && emitterParent != null)
         {
-            musicHandle = musicEvent.PostMultiPosition(emitterParent);
+            // Every active speaker, started together on one audio clock time. Posting the component itself,
+            // PostMultiPosition(emitterParent), uses its Multi Position Type instead: SingleEmitter (the default)
+            // plays one voice at the nearest speaker, and Decorrelated plays them all deliberately out of step.
+            musicHandle = musicEvent.PostMultiPosition(emitterParent.GetActiveTransforms());
 
             Debug.Log($"Playing music on {musicHandle.VoiceCount} speakers");
         }
@@ -2357,23 +2459,17 @@ public class NightclubAudio : MonoBehaviour
         }
     }
 
-    // Optional: Control individual speakers
+    // Optional: control one speaker while the music plays. The index is its place among the
+    // speakers that were active when the music started.
     public void SetSpeakerVolume(int index, float volume)
     {
-        var emitters = emitterParent.AllEmitters;
-        if (index >= 0 && index < emitters.Count)
-        {
-            emitters[index].VolumeMultiplier = volume;
-        }
+        musicHandle?.SetVoiceVolumeScale(index, volume);
     }
 
-    public void ToggleSpeaker(int index, bool active)
+    public void ToggleSpeaker(int index, bool on)
     {
-        var emitters = emitterParent.AllEmitters;
-        if (index >= 0 && index < emitters.Count)
-        {
-            emitters[index].IsActive = active;
-        }
+        // Muted rather than stopped, so it is still in step with the others when it comes back.
+        SetSpeakerVolume(index, on ? 1f : 0f);
     }
 
     void OnDestroy()
@@ -2383,7 +2479,7 @@ public class NightclubAudio : MonoBehaviour
 }
 ```
 
-✅ **Result:** 8 speakers playing perfectly synchronized music!
+✅ **Result:** 8 speakers playing the music in step, sample-aligned.
 
 ---
 
@@ -2439,7 +2535,7 @@ public class AudioDebugHUD : MonoBehaviour
         y += lineHeight + 5;
 
         GUI.Label(new Rect(10, y, 500, lineHeight),
-            $"Active Voices: {stats.activeVoices} / {stats.totalVoices}",
+            $"Real Voices: {stats.activeVoices} / {stats.realVoiceBudget}",   // totalVoices adds the virtual ones
             style);
         y += lineHeight;
 
@@ -2454,7 +2550,7 @@ public class AudioDebugHUD : MonoBehaviour
         y += lineHeight;
 
         // Voice usage bar
-        float usagePercent = (float)stats.activeVoices / stats.totalVoices;
+        float usagePercent = (float)stats.activeVoices / Mathf.Max(1, stats.realVoiceBudget);
         DrawUsageBar(new Rect(10, y, 300, 20), usagePercent);
     }
 
@@ -2483,7 +2579,7 @@ public class AudioDebugHUD : MonoBehaviour
 
 **Setup:**
 1. Attach to any GameObject
-2. Press F1 to toggle
+2. Press F1 to toggle (`Input.GetKeyDown` needs the old Input Manager, or Active Input Handling set to Both: see Quick Start, Step 6)
 3. Monitor voice usage in real-time
 
 ✅ **Result:** Development HUD showing audio system stats!
@@ -2566,7 +2662,7 @@ SFX voices can be muffled when walls or props stand between the listener and the
 
 > ⚠️ **Silent failures to know up front**
 > - No `OcclusionLayout` authored → containers with `Use Occlusion` or `Use Propagation` only get quieter behind walls and doors (no low-pass), and `Allow Reverb Send` does nothing. No error.
-> - Container's `Mixer Group` not in the layout's bus list → slot acquisition skipped silently, with the same result. Re-run the builder after adding new buses.
+> - Container's `Mixer Group` not in the layout's bus list → slot acquisition skipped silently, with the same result. Click **Scan, Auto-Create, Refresh** in the Occlusion Layout window again after adding new buses.
 > - Occlusion doesn't check Is3D: a 2D voice is still tested from the listener to wherever its AudioSource sits, and muffled if that line is blocked. The flag also costs a slot — turn it off for UI/2D containers.
 > - Slot pool exhausted → new voices route direct-to-bus (no low-pass, no sends; the volume drop still applies) and a console warning fires. Bump *Slots Per Bus* if you see it.
 
@@ -2590,11 +2686,11 @@ Follow these in order. Steps 1–2 are required; the rest are per-container or p
 ##### Asset Setup
 
 **1. Create an OcclusionLayout asset:**
-- Right-click in your Audio assets folder → Create → PepperSFX → Settings → Occlusion Layout
+- Right-click in your Audio assets folder > Create > PepperSFX > Settings > Occlusion Layout
 - Name it `OcclusionLayout` (one per project)
 
-**2. Open the builder window:**
-- Menu: Window → PepperSFX → Mixing → Occlusion Layout
+**2. Open the Occlusion Layout window:**
+- Menu: Window > PepperSFX > Mixing > Occlusion Layout
 
 **3. Configure:**
 - **Voice Mixer**: your project's voice mixer (where SFX are routed)
@@ -2603,9 +2699,9 @@ Follow these in order. Steps 1–2 are required; the rest are per-container or p
 - (Optional) **Reverb Send Bus Registry**: assign if you also use per-zone reverb sends — covered in the Per-Zone Reverb recipes below
 
 **4. Click "Scan, Auto-Create, Refresh":**
-- The builder walks the project for containers with `Use Occlusion`, `Allow Reverb Send` or `Use Propagation` turned on (each of the three takes a slot at play time), and for Ambient Sources with `Use Occlusion` in the open scenes. It collects the unique buses they play through (a layer with `Uses Parent Output` counts its Blend's or Switch's bus) and authors:
+- The window walks the project for containers with `Use Occlusion`, `Allow Reverb Send` or `Use Propagation` turned on (each of the three takes a slot at play time), and for Ambient Sources with `Use Occlusion` in the open scenes. It collects the unique buses they play through (a layer with `Uses Parent Output` counts its Blend's or Switch's bus) and authors:
   - One `<BusName>_OcclusionLayer` child group per bus
-  - Six slot groups under each (`<BusName>_Slot_00` through `<BusName>_Slot_05`)
+  - Slots Per Bus slot groups under each (with 6: `<BusName>_Slot_00` through `<BusName>_Slot_05`)
   - A Lowpass effect with exposed cutoff parameter on each slot
 - The results panel shows which buses got authored and any that failed (typically because the bus doesn't exist yet on the mixer)
 
@@ -2613,7 +2709,7 @@ Follow these in order. Steps 1–2 are required; the rest are per-container or p
 - On your scene's AudioManager GameObject:
   - **Voice Mixer**: the same mixer asset
   - **Occlusion Layout**: the `OcclusionLayout` asset
-  - **Default Occlusion Slots Per Bus**: 6 (matches the builder)
+  - (Its **Default Occlusion Slots Per Bus** isn't used: the slots come from the window's Slots Per Bus.)
 - Press Play. The Console should print `Occlusion slot pools ready — N bus(es), M slot(s) total.`
 
 ✅ **Result:** The infrastructure is live. Any container with `Use Occlusion = true` will now acquire a slot on Play, get its cutoff modulated by the raycast occlusion path every frame, and release the slot on completion.
@@ -2635,9 +2731,8 @@ Follow these in order. Steps 1–2 are required; the rest are per-container or p
 **2. Make sure the container is 3D:**
 - Is3D: ✓
 - Min Distance / Max Distance / Rolloff: set as appropriate
-- Occlusion only modulates 3D-positioned sounds; 2D voices ignore the raycast
 
-**3. Verify the container's Mixer Group is one of the buses the layout authored.** If not, re-run the Occlusion Layout Builder.
+**3. Verify the container's Mixer Group is one of the buses the layout authored.** If not, click **Scan, Auto-Create, Refresh** in the Occlusion Layout window again.
 
 ##### What Happens at Runtime
 
@@ -2724,12 +2819,12 @@ When the listener is outside every registered AudioZone, propagation has no opin
 **"My container has Use Occlusion = true but the sound doesn't muffle."**
 - Does it get quieter behind a wall but keep its treble? Then occlusion runs but the voice has no slot: the volume drop doesn't need one, the low-pass does. Check the next three points.
 - Did you assign `Voice Mixer` AND `Occlusion Layout` on AudioManager?
-- Did you re-run the Occlusion Layout Builder after adding this container?
+- Did you click **Scan, Auto-Create, Refresh** in the Occlusion Layout window again after adding this container?
 - Is the container's `Mixer Group` one of the buses in the layout? If you check the OcclusionLayout asset's `Buses` list and the container's bus isn't there, the layout is stale.
 - Is the container 3D? Occlusion casts from the listener to the voice's AudioSource. It doesn't skip 2D voices, but their position rarely means anything, so use it on 3D sounds.
 
 **"Console warns 'Occlusion slot pool exhausted on bus X'."**
-- More concurrent occluded voices on that bus than slots configured. Bump `Slots Per Bus` on the Occlusion Layout asset, re-run Generate, and verify the warning stops.
+- More concurrent occluded voices on that bus than slots configured. Raise **Slots Per Bus** in the Occlusion Layout window, click **Scan, Auto-Create, Refresh** again, and verify the warning stops.
 
 **"Console warns '... on bus X, which has no slots in the Occlusion Layout'."**
 - A container with `Use Occlusion`, `Allow Reverb Send` or `Use Propagation` played through a bus the layout has no slots for, so its sounds there get no low-pass and no reverb send. The layout was made before that bus needed slots. Click **Scan, Auto-Create, Refresh** in the Occlusion Layout window again. The warning comes once per bus, and only when an Occlusion Layout is assigned.
@@ -2739,7 +2834,7 @@ When the listener is outside every registered AudioZone, propagation has no opin
 
 **"My slot has a Lowpass on it but the cutoff parameter never changes."**
 - Check `voiceMixer.GetFloat(slot.CutoffParam, …)` in a debug script. If it stays at 22000, the voice never opted in (container's `Use Occlusion` is off, container has no slot, or `OcclusionPerf` is skipping it due to a null container reference).
-- The exposed-parameter name on the mixer must match `slot.CutoffParam` exactly. Re-run the layout builder if you've manually renamed mixer groups.
+- The exposed-parameter name on the mixer must match `slot.CutoffParam` exactly. Click **Scan, Auto-Create, Refresh** in the Occlusion Layout window again if you've manually renamed mixer groups.
 
 ---
 
@@ -2753,7 +2848,7 @@ The "wet path" sibling of the occlusion section. SFX voices send a copy of their
 > - A bus's character lives on its `ReverbSendBus` asset, **not** the zone. A new bus's `Room` is `0` mB (millibels; full level), so it's audible once generated. A bus whose `Room` has been turned down to `-10000` mB is silent until you raise it. Tagging a zone and pointing its `Reverb Bus` at that asset routes voices there, but the *sound* comes from the asset.
 > - The `Reverb Bus` field on `AudioZone` wants the **mixer group reference** inside the SendBus asset — not the SendBus asset itself. Drag from the SendBus's `ReverbBus` field, not from the Project window.
 > - `AudioManager.Reverb Send Bus Registry` must be assigned. Without it, the registry is empty and nothing routes.
-> - After adding a new bus, **re-run the Occlusion Layout Builder** so existing slots get the new bus's Send parameter authored. Skipping this means existing containers can't send to the new bus.
+> - After adding a new bus, **click Scan, Auto-Create, Refresh in the Occlusion Layout window again** so existing slots get the new bus's Send parameter authored. Skipping this means existing containers can't send to the new bus.
 
 #### Setup Path
 
@@ -2776,11 +2871,11 @@ Follow these in order. Each recipe assumes the previous one is done.
 ##### Asset Setup
 
 **1. Create the SendBus asset:**
-- Project ▸ Create ▸ PepperSFX ▸ Buses ▸ Reverb Send Bus
-- Name it after the room: `Reverb_Bathroom` (the asset name becomes the bus id and the basis for exposed parameter names)
+- Project > Create > PepperSFX > Buses > Reverb Send Bus
+- Name it after the room: `Bathroom` (the asset name becomes the bus id, the mixer group's name and the basis for exposed parameter names)
 
 **2. Configure the SendBus:**
-- **Reverb Mixer**: drag in your voice mixer asset (the same one assigned to AudioManager ▸ Voice Mixer)
+- **Reverb Mixer**: drag in your voice mixer asset (the same one assigned to AudioManager > Voice Mixer)
 - Leave **Reverb Bus** blank — it auto-fills on Generate
 - Leave **Output Destination** blank for single-mixer setups (the wet tail flows up the group hierarchy naturally)
 - (Optional) **Parent Group**: assign a `ReverbsWet` return-bus group if you use the DAW-style convention — Generate will nest this SendBus under it
@@ -2796,11 +2891,11 @@ Follow these in order. Each recipe assumes the previous one is done.
 - Console should log success: "Generated 'Bathroom': groups +1, effects +1, exposed params +6, values applied 14/14, output set: no"
 - The mixer now has a `Bathroom` mixer group with an SFX Reverb effect; `Reverb_Bathroom_Wet`, `_Decay`, `_Room`, `_RoomHF`, `_DecayHFRatio`, `_Reflections` are exposed for the runtime driver
 
-**4. Register the bus in the project registry:**
-- Open Window ▸ PepperSFX ▸ Mixing ▸ Reverb Send Buses
-- If no registry exists yet, create one: Project ▸ Create ▸ PepperSFX ▸ Settings ▸ Reverb Send Bus Registry
-- Drop the registry into AudioManager ▸ Reverb Send Bus Registry
-- Click Refresh in the window — your new SendBus appears in the list
+**4. Add the bus to the project registry, by hand:**
+- If no registry exists yet, create one: Project > Create > PepperSFX > Settings > Reverb Send Bus Registry
+- Drop the registry into AudioManager > Reverb Send Bus Registry
+- Select the registry, click **+** on its **Buses** list and drag your new `ReverbSendBus` asset in. Nothing adds it for you: a bus that isn't in this list gets no Sends, no settings and no impulse-response upload, and nothing warns you.
+- Optional: open Window > PepperSFX > Mixing > Reverb Send Buses. It lists every bus in the project with its wiring checks; its Refresh updates that list, not the registry.
 
 **5. Sanity-check:**
 - Click Validate Wiring on the SendBus asset. It should say "Wiring OK."
@@ -2820,14 +2915,14 @@ Follow these in order. Each recipe assumes the previous one is done.
 **1. Select the AudioZone GameObject in your scene.**
 
 **2. In the AudioZone component:**
-- **Reverb Bus**: drag in the `Reverb_Bathroom` SendBus's `ReverbBus` field (open the SendBus inspector and drag from there — it's the mixer group reference). This is the only reverb setting on the zone.
+- **Reverb Bus**: drag in the `Bathroom` SendBus's `ReverbBus` field (open the SendBus inspector and drag from there — it's the mixer group reference). This is the only reverb setting on the zone.
 
-The zone has no reverb character of its own. How the room sounds (Room, Room HF, Decay Time, Decay HF Ratio, Reflections, Reverb Level) is set on the `Reverb_Bathroom` SendBus asset from the previous recipe. To make two rooms sound different, give them separate SendBus assets.
+The zone has no reverb character of its own. How the room sounds (Room, Room HF, Decay Time, Decay HF Ratio, Reflections, Reverb Level) is set on the `Bathroom` SendBus asset from the previous recipe. To make two rooms sound different, give them separate SendBus assets.
 
 ##### What Happens at Runtime
 
-- **Source-side**: voices in this zone whose container has `Allow Reverb Send = ✓` send a copy of their signal to `Reverb_Bathroom` at their authored level. The send level scales by the listener's audibility to the zone (1.0 same-zone, <1 through portals).
-- **Listener-side**: the bus's six runtime-driven parameters are written from the SendBus asset every reverb-sends tick. They don't change with where the listener stands; only the send level does.
+- **Source-side**: voices in this zone whose container has `Allow Reverb Send = ✓` send a copy of their signal to `Bathroom` at their authored level. The send level scales by the listener's audibility to the zone (1.0 same-zone, <1 through portals).
+- **Bus-side**: the bus's six runtime-driven parameters are written from the SendBus asset every reverb-sends tick. They don't change with where the listener stands; only the send level does.
 
 ✅ **Result:** The bathroom zone is now acoustically alive. Voices in the bathroom contribute to the bathroom bus, which sounds the way its SendBus asset is authored.
 
@@ -2846,8 +2941,8 @@ On the AudioContainer:
 - **Allow Reverb Send**: ✓
 - **Reverb Send Level Db**: per-sound tuning
   - 0 dB — full wet contribution. Right for big impacts (gunshots, explosions) that should ring out the room.
-  - -6 dB — half-loud wet contribution. Good baseline for most SFX.
-  - -12 dB — quiet wet contribution. Right for small detail sounds (footstep grain, weapon foley) that should colour the mix but not dominate the reverb.
+  - -6 dB — wet contribution at half the level. Good baseline for most SFX.
+  - -12 dB — quiet wet contribution. Right for small detail sounds (footstep grain, weapon foley) that should color the mix but not dominate the reverb.
   - -80 dB — effectively silent. Use `Allow Reverb Send = off` instead if you want zero contribution.
 - **Static Emitter**: ✓ if the voice doesn't move during its lifetime (impacts, stingers, fixed-prop ambiences). Off for vehicle sounds, footsteps parented to a character, etc.
 
@@ -2901,7 +2996,7 @@ The voice's character is now authored, not zone-derived. Listener motion changes
 1. Select the `ReverbSendBus` asset
 2. Tweak Decay Time, Room HF, Reflections Level, etc. on the SO
 3. Click **Apply Params → Mixer**
-4. Enter play mode and listen
+4. Enter Play mode and listen
 
 Use when the SO is your source of truth. Apply Params skips the group/effect/expose work and only writes the parametric values — fast iteration.
 
@@ -2929,12 +3024,12 @@ Use when the mixer window's UI is more convenient (it has the per-parameter slid
 - Confirm the container's `Mixer Group` is a bus that appears in the Occlusion Layout's bus list — without a slot, there are no Send level params to write to.
 
 **"Several zones share one bus and they all sound identical."**
-- This is **by design** as of the source-of-truth unification: a bus has one acoustic identity, defined by its `ReverbSendBus` asset, regardless of which zone routed the voice to it. Per-zone variation on a *shared* bus is no longer supported.
+- This is **by design**: a bus has one acoustic identity, defined by its `ReverbSendBus` asset, regardless of which zone routed the voice to it. Per-zone variation on a *shared* bus is no longer supported.
 - If you need Cathedral and Cathedral_Crypt to sound different, give them **separate** `ReverbSendBus` assets and point each zone's `ReverbBus` at its own.
 
 **"I added a new ReverbSendBus but it doesn't appear in the dropdowns."**
-- Open Window ▸ PepperSFX ▸ Mixing ▸ Reverb Send Buses and click Refresh. The registry only updates when refreshed.
-- After refreshing, re-run the Occlusion Layout Builder so existing occlusion slots get the new bus's Send param authored.
+- Add it to the registry by hand: select the Reverb Send Bus Registry and add the asset to its **Buses** list. Nothing fills the registry for you; the Refresh button in Window > PepperSFX > Mixing > Reverb Send Buses only updates that window's own list.
+- Then click **Scan, Auto-Create, Refresh** in the Occlusion Layout window again so existing occlusion slots get the new bus's Send param authored.
 
 **"Voices on this bus sound dry on the first frame, then reverb kicks in."**
 - This was a previous bug — voices used to play dry for up to one driver tick (50 ms) before sends were written. The fix is `WriteReverbSendsImmediate`, which is called synchronously by `AudioContainer.ConfigureAudioSource`. If you're seeing this on a custom playback path that bypasses `ConfigureAudioSource`, call `WriteReverbSendsImmediate(voice, container)` yourself right after setting `voice.OcclusionSlot`.
@@ -2946,7 +3041,7 @@ Use when the mixer window's UI is more convenient (it has the per-parameter slid
 
 ### Ambient Propagation
 
-**New in v2.3.0.** Zone/portal routing for long-running ambient beds (rain, wind, machinery, river). The propagation subsystem ships *alongside* the SFX event pipeline — both systems coexist on the same AudioManager and mixer. Use SFX events for discrete sounds, propagation for persistent environmental beds that need to route through geometry.
+Zone/portal routing for long-running ambient beds (rain, wind, machinery, river). The propagation subsystem ships *alongside* the SFX event pipeline — both systems coexist on the same AudioManager and mixer. Use SFX events for discrete sounds, propagation for persistent environmental beds that need to route through geometry.
 
 > 🧱 **Two propagation paths, only one needs slots.**
 > - **`AmbientSource` path** (the recipes in this section: rain, doors, weather) uses its own `AmbientEmitter` pool. **No occlusion slots required.** Author zones, portals, and ambient sources and you're done.
@@ -2984,13 +3079,13 @@ For each ambient bed you want, follow these in order:
 **1. Two AudioZones:**
 - `Zone_Outdoors` — huge BoxCollider enveloping the outdoor space
 - `Zone_LivingRoom` — BoxCollider filling the room interior
-- On each: Add → `Audio/Propagation/Audio Zone`
+- On each: Add Component > PepperSFX > Propagation > Audio Zone
 - For the outdoor zone, set `activationRadius = Infinity` (so the source doesn't get culled when the player is deep inside the house)
 
 **2. One AudioPortal at the window:**
 - Empty GameObject at the window frame
 - BoxCollider sized ~1m × 1.2m × 0.4m spanning the opening
-- Add → `Audio/Propagation/Audio Portal`
+- Add Component > PepperSFX > Propagation > Audio Portal
 - Drag `Zone_Outdoors` into `ZoneA`, `Zone_LivingRoom` into `ZoneB`
 - Orient the GameObject so its **+Z points through the opening**
 - Inspector settings:
@@ -3002,7 +3097,7 @@ For each ambient bed you want, follow these in order:
 
 **3. The rain source:**
 - Empty GameObject anywhere outside (say, above the house roof)
-- Add → `Audio/Propagation/Ambient Source`
+- Add Component > PepperSFX > Propagation > Ambient Source
 - Inspector:
   - `Source Zone = Zone_Outdoors`
   - `Looping Clip = Rain_Heavy_Loop.wav` (must be loop-authored!)
@@ -3018,14 +3113,14 @@ None needed. The subsystem self-boots:
 
 ✅ **Result:**
 - Standing outside → rain plays flat at 0 dB, no filtering
-- Walking indoors → rain muffles down to ~-20 dB, high-frequency content rolled off by the window
+- Walking indoors → rain drops to about -4 dB (the window's Base Transmission, 0.6), its high frequencies rolled off by the window's 12 kHz low-pass
 - As you walk past the window wall, the virtual emitter slides along the frame so the rain pans naturally
 
 ---
 
 #### Recipe: Door That Swings Between Muffled and Clear
 
-📋 **What:** A bedroom door connecting a hallway to the street. As the door animates open/closed, propagation parameters interpolate smoothly in real time.
+📋 **What:** A bedroom door off a hallway that opens onto the street. As the door animates open/closed, propagation parameters interpolate smoothly in real time.
 
 🎯 **Use Case:** Any door (physical or magical) that can change state during gameplay.
 
@@ -3171,7 +3266,7 @@ The base volume is picked up on the next solve tick (15 Hz default ≈ 67 ms). P
 - Your `IPortalDoorSource` implementation needs to fire `OnChanged`. Without it, portals poll via the solve tick (~67 ms max latency at the default 15 Hz); with it, solves run immediately on state change.
 
 **"The listener spawns inside a room and hears nothing until they walk out and back in."**
-- Make sure the listener GameObject has a Rigidbody (the tracker auto-adds a kinematic one) and the zone collider's `isTrigger = true` (the zone's `OnValidate` enforces this).
+- Make sure the tracker's GameObject (the player, with the Collider) has a Rigidbody (the tracker auto-adds a kinematic one) and the zone collider's `isTrigger = true` (the zone's `OnValidate` enforces this).
 - Propagation scans for listener membership on first frame — if that still misses, it's likely a layer/collision-matrix issue.
 
 ---
@@ -3218,7 +3313,7 @@ AudioManager.Instance.SetRTPC("CombatIntensity", 0.75f);
 
 **Multi-Position:**
 ```csharp
-AudioMultiHandle mh = myEvent.PostMultiPosition(emitterParent);
+AudioMultiHandle mh = myEvent.PostMultiPosition(emitterParent.GetActiveTransforms());   // every speaker, in step
 mh.SetVolumeScale(0.8f);
 mh.SetVoiceVolumeScale(0, 0.5f);  // Per-emitter control
 mh.Stop(2f);
@@ -3236,20 +3331,20 @@ The Manual is the system's deep reference — architecture, design rationale, an
 1. [Introduction](#1-introduction) — what this manual covers, prerequisites, how to read it
 2. [System Architecture](#2-system-architecture) — design philosophy, the audio pipeline, component hierarchy
 3. [Core Components](#3-core-components) — AudioManager, voice pool, GainStack, scheduling, parameters and scopes, emitters (offsets, moving sounds, teleports)
-4. [Audio Containers](#4-audio-containers) — Routing / Random / Sequence / Switch / Blend, and engines generated live (Unity 6.3+)
+4. [Audio Containers](#4-audio-containers) — Routing / Random / Sequence / Switch / Blend, and engines generated live (Unity 6.3+, full version)
 5. [Events System](#5-events-system) — AudioEvent, EventAction, posting (timed posts, length estimates) and lifecycle
-6. [Bus & Mixing](#6-bus--mixing) — bus hierarchy, ducking (the deepest wins), effect sends, pausing a bus, the player's volume
+6. [Bus & Mixing](#6-bus--mixing) — bus hierarchy, the master bus, ducking (the deepest wins), effect sends, pausing a bus, the player's volume, the Bus Routing window
 7. [State System](#7-state-system) — states, state groups, transitions, offset states for mixes
 8. [Multi-Position Audio](#8-multi-position-audio) — synchronized playback across multiple positions
-9. [Performance & Optimization](#9-performance--optimization) — voice budgets, virtualization, LOD
-10. [Advanced Features](#10-advanced-features) — occlusion, ducking, crossfading, beat scheduling, and the sound tools: Audition, Live View and recording, Loop Analysis, Engine Builder, the validator, Engine Grains, Loop Sets
+9. [Performance & Optimization](#9-performance--optimization) — voice budgets, virtualization, LOD, and settings per platform (full version)
+10. [Advanced Features](#10-advanced-features) — occlusion, ducking, crossfading, beat scheduling, and the sound tools: Audition, Live View and recording, Loop Analysis, the Engine Designer, the validator, granular sweeps, Loop Sets, the EQ Spectrum Visualizer, Sound Builder (Advanced), categories, the Mixer
 11. [Best Practices](#11-best-practices) — recommended patterns for production projects
 12. [Troubleshooting](#12-troubleshooting) — common failure modes and diagnosis
 13. [Ambient Propagation Subsystem](#13-ambient-propagation-subsystem) — zone/portal graph routing for long-running beds
 14. [Occlusion Mixer Slot Pool](#14-occlusion-mixer-slot-pool) — per-bus slot pools, multi-ray occlusion, propagation composition
-15. [Reverb Send Buses & Per-Zone Reverb](#15-reverb-send-buses--per-zone-reverb) — source-side routing and listener-side bus-character driver
+15. [Reverb Send Buses & Per-Zone Reverb](#15-reverb-send-buses--per-zone-reverb) — source-side routing, and each bus's own reverb character
 16. [Audio Loading & Memory](#16-audio-loading--memory) — import policy, clip warming, and the optional Addressables backend
-17. [Multiplayer (Netcode)](#17-multiplayer-netcode) — backend-agnostic networked audio (NGO / FishNet); dedicated servers (Inert)
+17. [Multiplayer (Netcode)](#17-multiplayer-netcode) — backend-agnostic networked audio (FishNet, NGO, Mirror; full version); dedicated servers (Inert)
 
 Appendices: [Glossary](#appendix-a-glossary), [Quick Reference](#appendix-b-quick-reference).
 
@@ -3274,7 +3369,7 @@ Before reading this manual, you should:
 
 - Have basic Unity knowledge (GameObjects, Components, Scripts)
 - Understand audio concepts (dB, Hz, spatialization)
-- Have read **QUICK_START.md** and successfully played a sound
+- Have read the [Quick Start](#2-quick-start) and successfully played a sound
 - Know basic C# programming
 
 #### 1.3 How to Use This Manual
@@ -3287,13 +3382,13 @@ This manual is dense by design — every chapter has to serve three different re
 
 **For Troubleshooting:** Skip to Section 12 for common issues and diagnoses.
 
-> ⚠️ **Spatial audio (Occlusion, Reverb Sends, container Propagation) shares one piece of infrastructure: the Occlusion Slot Pool (Chapter 14).** If you plan to use any of these features, author the slot pool first or none of them will work. The Cookbook's [spatial-audio prerequisite callout](#3-cookbook) explains why.
+> ⚠️ **Spatial audio (Occlusion, Reverb Sends, container Propagation) shares one piece of infrastructure: the Occlusion Slot Pool (Chapter 14).** If you plan to use any of these features, author the slot pool first. Without it, reverb sends do nothing, and occlusion and propagation only lower the volume, with no muffling. The Cookbook's [spatial-audio prerequisite callout](#3-cookbook) explains why.
 
 #### 1.4 Companion Documents
 
-- **QUICK_START.md** - Get running in 10 minutes
-- **COOKBOOK.md** - Step-by-step recipes for common tasks
-- **API_REFERENCE.md** - Complete API documentation
+- [Quick Start](#2-quick-start) - Get running in 10 minutes
+- [Cookbook](#3-cookbook) - Step-by-step recipes for common tasks
+- [API Reference](API_REFERENCE.md) - Complete API documentation
 
 ---
 
@@ -3379,7 +3474,7 @@ Understanding the complete flow from code to speaker:
 5. AudioManager
    ↓ GetVoice() from pool
 
-6. AudioVoiceEnhanced
+6. AudioVoice
    ↓ Configure AudioSource, apply GainStack
 
 7. AudioBus
@@ -3408,7 +3503,7 @@ Understanding the complete flow from code to speaker:
 
 **Runtime Components:**
 - AudioManager (MonoBehaviour singleton)
-- AudioVoiceEnhanced (pooled instances)
+- AudioVoice (pooled instances)
 - AudioHandle / AudioMultiHandle (playback control)
 
 **Static Utilities:**
@@ -3445,7 +3540,7 @@ AudioManager that starts builds no voices, coroutines or per-frame step. See §1
 
 **Cleanup:**
 - Voices return to pool automatically
-- No runtime allocation/deallocation
+- The pool's AudioSources are made once, at startup, and reused: none is created or destroyed per sound (a post still allocates its handle, a few small objects)
 - Predictable garbage collection
 
 ---
@@ -3517,7 +3612,7 @@ public partial class AudioManager : MonoBehaviour
 
 **Key Points:**
 - Only one AudioManager exists; a second one destroys itself
-- Persists between scene loads
+- Persists between scene loads while Persist Across Scenes is on (the default)
 - Accessible globally via `AudioManager.Instance`, once its `Awake` has run. Put it in your first (bootstrap) scene.
 
 ##### Holding a reference instead of `Instance`
@@ -3601,39 +3696,35 @@ void CrossFade(AudioContainer from, AudioContainer to, float duration,
     AudioEvent.CrossfadeType type = AudioEvent.CrossfadeType.EqualPower)
 ```
 
-#### 3.2 AudioVoice & AudioVoiceEnhanced
+#### 3.2 AudioVoice
 
-**Location:** `Events/AudioVoiceEnhanced.cs`
+**Location:** `Events/AudioVoice.cs`
 
 **Purpose:** Represents a single playing audio instance with advanced features.
 
-##### Class Hierarchy
+##### Main Members
 
 ```csharp
 public class AudioVoice
 {
-    public AudioSource source;
-    public GameObject parent;
-    public bool isPlaying;
-    public float volumeMultiplier;
-    // Basic voice functionality
-}
-
-public class AudioVoiceEnhanced : AudioVoice
-{
-    public GainStack GainStack;              // Layered volume control
-    public AudioEvent SourceEvent;           // Originating event
-    public AudioContainer Container;         // Source container
-    public AudioBus Bus;                     // Assigned bus
-    public int Priority;                     // Voice stealing priority
-    public bool IsVirtual;                   // Virtualization state
-    public float VirtualTime;                // Where a virtual voice is in its clip, in seconds
-    public double VirtualSamples;            // The same, in the clip's samples
-    public double ScheduledStartTime;        // DSP scheduled start
-    public double ScheduledEndTime;          // DSP scheduled end
-    public OcclusionSlot OcclusionSlot;      // Mixer-side occlusion slot (null when not held)
+    public AudioSource source { get; }
+    public bool isPlaying { get; }
+    public GainStack GainStack { get; }         // Layered volume control
+    public PitchStack PitchStack { get; }       // Layered pitch control
+    public AudioEvent SourceEvent { get; }      // Originating event
+    public AudioContainer Container { get; }    // Source container
+    public AudioBus Bus { get; }                // Assigned bus
+    public int Priority { get; }                // Voice stealing priority
+    public bool IsVirtual { get; }              // Virtualization state
+    public float VirtualTime { get; }           // Where a virtual voice is in its clip, in seconds
+    public double VirtualSamples { get; }       // The same, in the clip's samples
+    public double ScheduledStartTime { get; }   // DSP scheduled start
+    public double ScheduledEndTime { get; }     // DSP scheduled end
+    public OcclusionSlot OcclusionSlot { get; } // Mixer-side occlusion slot (null when not held)
 }
 ```
+
+`AudioVoiceEnhanced` is an obsolete name for the same voice: the two classes were merged into `AudioVoice`.
 
 ##### The GainStack System
 
@@ -3659,11 +3750,13 @@ public class GainStack
     public float SwitchGain = 1f;     // A playing Switch's crossfade between its choices (§4.5, When Switch Changes).
     public float EmitterGain = 1f;    // The emitter's and the handle's volume offsets (dB), kept on later voices.
     public float SpatialGain = 1f;    // Spatial Mode = Pepper: the level from the listening points; 1 in Unity mode.
+    public float ModulationGain = 1f; // Volume modulators (§4.1 Modulators, full version) on the containers above
+                                      // the voice. Worked out on the audio thread; left out of importance.
     public float RealizeGain = 1f;    // The short fade around a voice going virtual and coming back.
     public float DuckingGain = 1f;    // (Deprecated) ducking is applied at the bus, not the voice.
                                       // Settable for back-compat but NOT in GetFinalGain.
 
-    public float GetFinalGain() => GetGainWithoutRealize() * RealizeGain;
+    public float GetFinalGain() => GetGainWithoutRealize() * ModulationGain * RealizeGain;
 
     // How loud the voice is meant to be, real or virtual: what importance and stealing read.
     public float GetGainWithoutRealize()
@@ -3684,6 +3777,7 @@ Each system can independently control volume without knowing about others:
 - Occlusion system sets OcclusionGain
 - RtpcGain is **reserved for Blend curves**: each frame, a Blend layer's voice gets the product of the curves of every Blend it plays under (§4.6). It is the slot's only writer — there is no generic parameter→volume driver, and a future one must not write this slot for blend voices (it would fight the blend frame-by-frame). See the reservation note on `GainStack.RtpcGain` in `GainStack.cs`.
 - Volume curves (Parameter Curves) set CurveGain, separately from the Blend crossfade in RtpcGain
+- Volume modulators (§4.1 Modulators, full version) set ModulationGain. It's in what's heard but not in `GetGainWithoutRealize`, so a tremolo doesn't swing a voice's importance or park a Blend layer at each dip. The audio thread applies it sample by sample (the source's volume leaves it out then); the slot holds the main thread's value, for the debug tools.
 - Crossfade/scheduler sets SchedulerGain
 - `Stop(fadeTime)` ramps FadeGain from 1 to 0. Because the fade is a slot like any other, a recompute mid-fade (the occlusion LateUpdate, a bus or master volume change, a duck) keeps the ramp instead of snapping the voice back to full level. It is separate from SchedulerGain so a crossfade and a stop fade on the same voice don't fight.
 - Volume randomization, SwitchContainer/BlendContainer outer Volume, and `PlayWithVolume` write MultiplierGain
@@ -3695,7 +3789,7 @@ Each system can independently control volume without knowing about others:
 BaseGain:        1.0   (container volume)
 BusGain:         0.707 (bus at -3dB)
 OcclusionGain:   0.5   (partially occluded)
-RtpcGain:        0.8   (RTPC lowering volume)
+RtpcGain:        0.8   (a Blend layer's crossfade)
 SchedulerGain:   0.9   (fading in)
 MultiplierGain:  0.9   (volume randomization -1 dB)
 
@@ -3714,6 +3808,7 @@ FinalGain = 1.0 * 0.707 * 0.5 * 0.8 * 0.9 * 0.9 = 0.229
 | `Emitter` | The Audio Emitter's **Pitch Offset** (§3.4) |
 | `Follow` | A Blend's **Pitch Follow** (§4.6): the parameter ÷ the layer's Root Value, every frame |
 | `Curve` | **Pitch curves** (§4.1 Parameter Curves) on the containers above the voice, every frame |
+| `Modulation` | **Pitch modulators** (§4.1 Modulators, full version) on the containers above the voice, every frame |
 | `Doppler` | Pepper's **Doppler** (§4.1, a container set to Doppler: Pepper), every frame |
 | `TimeScale` | Reserved for slow motion (planned) |
 
@@ -3795,7 +3890,7 @@ While a voice is virtual, Pepper keeps the position it would have reached had it
 Unity's Pause and UnPause are hard cuts. So a voice that can be heard fades out over about 25 ms (in at least three steps, at most one per audio buffer) before it pauses, and a voice that becomes real fades back in the same way. While it fades out, Unity is still playing it, so for those few frames one more voice than `maxRealVoices` can be heard. A voice that is already silent, paused or not yet started pauses at once. The fade has its own gain slot, `GainStack.RealizeGain`, which isn't counted in a voice's importance, so a virtual voice competes at the level it would play at.
 
 **Unity's Doppler.**
-Unity's own Doppler effect changes a moving 3D voice's speed without Pepper seeing it, so a virtual voice can't follow it. For looping layers that must stay in step with each other (engine layers), set the container's **Doppler** to **Pepper** (§4.1): Pepper's Doppler is in the pitch a virtual voice keeps its place at. Or set **Doppler Level** to 0 for no Doppler at all (in its 3D Settings; a layer with Uses Parent Positioning takes its Blend's). The default, Unity at Doppler Level 1, is Unity's.
+Unity's own Doppler effect changes a moving 3D voice's speed without Pepper seeing it, so a virtual voice can't follow it. For looping layers that must stay in step with each other (engine layers), set the container's **Doppler** to **Pepper** (§4.1): Pepper's Doppler is in the pitch a virtual voice keeps its place at. Or set **Doppler Level** to 0 for no Doppler at all (in its 3D Settings; a layer with Uses Parent Positioning takes its Blend's). By default (Doppler = Unity, Doppler Level 1) a 3D sound gets Unity's Doppler, which a virtual voice can't follow.
 
 ##### DSP Scheduling
 
@@ -3864,7 +3959,7 @@ handle.SetPitchOffset(2f); // 2 semitones up, on top of any pitch randomization
 handle.Stop(1f);         // Fade out over 1 second
 ```
 
-**The offsets stick.** `SetVolumeScale`, `SetVolumeOffset` and `SetPitchOffset` reach the voices playing now and the ones the sound starts later: a Switch's new choice, a Sequence's next clip, a Play action still waiting out its Delay. A post can set them before the first sample (`PostValues.WithVolumeOffset`, `WithPitchOffset`, §3.4). The absolute setters (`SetVolumeAbsolute`, `SetPitchAbsolute`) still reach only the voices playing now. (Before 3.1.0-dev.7 the offsets didn't reach later voices either.)
+**The offsets stick.** `SetVolumeScale`, `SetVolumeOffset` and `SetPitchOffset` reach the voices playing now and the ones the sound starts later: a Switch's new choice, a Sequence's next clip, a Play action still waiting out its Delay. A post can set them before the first sample (`PostValues.WithVolumeOffset`, `WithPitchOffset`, §3.4). The absolute setters (`SetVolumeAbsolute`, `SetPitchAbsolute`) still reach only the voices playing now. (Before 3.1.0 the offsets didn't reach later voices either.)
 
 ##### AudioMultiHandle (Multiple Voices)
 
@@ -3909,7 +4004,7 @@ The per-emitter methods act on **every voice that emitter started**. If the even
 
 **Usage:**
 ```csharp
-AudioMultiHandle multiHandle = myEvent.PostMultiPosition(emitterParent);
+AudioMultiHandle multiHandle = myEvent.PostMultiPosition(emitterParent.GetActiveTransforms());   // every speaker, in sync (§8.2)
 Debug.Log($"Playing {multiHandle.VoiceCount} voices");
 multiHandle.SetVolumeScale(0.75f);          // All speakers to 75% of authored volume
 multiHandle.SetVoiceVolumeScale(0, 0.5f);   // First speaker to 50%
@@ -3939,7 +4034,7 @@ A name and an asset with that Parameter Name are **one parameter**: `SetRTPC("En
 
 A value can be set in three places. A sound reads the first one that has a value:
 
-1. **Play**: one sound only, set on its handle. For values that differ between sounds on one object, such as each axle's tyre slide.
+1. **Play**: one sound only, set on its handle. For values that differ between sounds on one object, such as each axle's tire slide.
 2. **Emitter**: every sound posted on one **Audio Emitter** (one car, one machine).
 3. **Global**: every sound with no play or emitter value. This is what `SetRTPC` has always set.
 4. Otherwise, the parameter's **Default** (0 for a name with no asset).
@@ -4005,7 +4100,7 @@ A Parameter asset's **Value From** can be a value Pepper works out for each soun
 
 ##### Named points
 
-One object often has several sound sources: a car's exhaust at the tailpipe, its intake at the front, a tyre emitter per axle. Give the Audio Emitter **Points**: each a name and an offset in metres in the object's own space (x right, y up, z forward; the object's scale applies). Drag them into place in the Scene view while the object is selected.
+One object often has several sound sources: a car's exhaust at the tailpipe, its intake at the front, a tire emitter per axle. Give the Audio Emitter **Points**: each a name and an offset in meters in the object's own space (x right, y up, z forward; the object's scale applies). Drag them into place in the Scene view while the object is selected.
 
 ```csharp
 car.Post(engineExhaustEvent, "Exhaust");     // attached at the exhaust's offset
@@ -4022,7 +4117,7 @@ car.SetParameter(rpm, 4200f);                // one RPM, read by every sound on 
 
 ##### Posting at an offset, and moving a sound
 
-An impact happens where the car hit, not at a named point. Post it at any offset in the object's own space (metres): it is like a point, with the emitter's values, its **Max Instances Per Emitter** and **Cooldown Per Emitter**, and its random numbers.
+An impact happens where the car hit, not at a named point. Post it at any offset in the object's own space (meters): it is like a point, with the emitter's values, its **Max Instances Per Emitter** and **Cooldown Per Emitter**, and its random numbers.
 
 ```csharp
 Vector3 local = car.transform.InverseTransformPoint(contact.point);
@@ -4062,7 +4157,7 @@ What an emitter's sounds do when its GameObject is switched off or destroyed is 
 | On Disable | Switched off | Destroyed |
 |---|---|---|
 | **Keep** (default, as before 3.1) | Its 3D sounds are attached to it, so Unity stops them with it; a loop is never reclaimed. | Its 3D sounds are cut, with a warning, and Pepper rebuilds their voices. |
-| **Stop** | Every sound on it fades out over **Stop Fade Seconds** (default 0.1 s) where it is, and goes back to the pool. Delayed parts of its sounds (a Delay action, a Sequence's next clip) are cancelled. | The same: the fade finishes after the object is gone. |
+| **Stop** | Every sound on it fades out over **Stop Fade Seconds** (default 0.1 s) where it is, and goes back to the pool. Delayed parts of its sounds (a Delay action, a Sequence's next clip) are canceled. | The same: the fade finishes after the object is gone. |
 | **Pause** | Its sounds pause (fading out over about 25 ms) and hold their place, keeping no real voice. Switched on again, they carry on from there, every layer of an engine together, in phase. | They stop with the fade. |
 
 - **With Stop or Pause, the sounds aren't attached to the object.** They stay under Pepper's "AudioVoices" root and follow it: Pepper moves each one to its object (and its point) every frame, after every LateUpdate and before Unity mixes, so it sits exactly where an attached one would. That is what lets a fade finish after the object is gone. Unity won't let anything move a child out of an object while it is being switched off.
@@ -4194,7 +4289,7 @@ A container's **Doppler** (3D Settings) says who shifts the pitch of its 3D soun
 
 ##### Attenuation assets
 
-**Create > PepperSFX > Settings > Attenuation** makes a distance asset you can share between sounds: how they change with distance from the listening point, as curves over **metres**.
+**Create > PepperSFX > Settings > Attenuation** makes a distance asset you can share between sounds: how they change with distance from the listening point, as curves over **meters**.
 
 | Field | Unit | What it does |
 |---|---|---|
@@ -4204,7 +4299,7 @@ A container's **Doppler** (3D Settings) says who shifts the pitch of its 3D soun
 | **High Pass** (optional) | Hz | Thin it with distance (10 = open). |
 | **Spread** (optional) | 0–1 | How wide it sounds: 0 a point (fully panned), 1 fully wide. Close cars wide, far cars narrowing to a point. |
 
-- Set it in a container's **3D Settings** (Attenuation). It replaces that container's Min Distance, Max Distance and Rolloff, which grey out. A container inside a Blend or Switch takes its parent's with **Uses Parent Positioning**, so set it once on the top of an engine. Containers without one work exactly as before.
+- Set it in a container's **3D Settings** (Attenuation). It replaces that container's Min Distance, Max Distance and Rolloff, which gray out. A container inside a Blend or Switch takes its parent's with **Uses Parent Positioning**, so set it once on the top of an engine. Containers without one work exactly as before.
 - **Volume and Spread** are applied by Unity while it mixes (Pepper hands the curves over as Unity's custom curves), so even a fast pass-by fades smoothly at any frame rate. Unity measures from its AudioListener: keep it on the listening point (`AudioManager.DriveUnityListener`, §9.3).
 - **Low Pass and High Pass** are set by Pepper from each voice's distance every frame, eased over about 20 ms, and combine with Parameter Curves: the lowest low-pass and the highest high-pass win.
 - **Past Max Distance**, a sound starts or goes virtual while the Audio Manager manages voices (LOD on); a persistent one too. With LOD off it keeps playing at the curve's last level.
@@ -4235,7 +4330,7 @@ Each curve maps one parameter (X, in the parameter's unit) to one property (Y):
 | High Pass | Hz (10 = open) | the highest wins |
 
 - The parameter is read in each play's scopes (the handle's value, then the emitter's, then global, §3.4), after smoothing, every frame. Curves apply to every sound below the container in the play's tree, and compose down it: volumes and pitches add, the lowest low-pass and highest high-pass win.
-- Filter curves go in a straight line in **octaves** between keys (1 kHz to 4 kHz passes 2 kHz half way), and ignore tangents.
+- Filter curves go in a straight line in **octaves** between keys (1 kHz to 4 kHz passes 2 kHz halfway), and ignore tangents.
 - A **Low Pass** or **High Pass** curve switches on the filter every pooled voice has had, switched off, since the pool was built (so nothing is added mid-game); it eases over about 20 ms, is set before the voice's first sample, and switches off when fully open. These are separate from occlusion, which keeps filtering through mixer slots (§14.1).
 - A volume curve can't make a sound louder than full scale (an AudioSource's volume tops out at 1). The inspector warns when a curve goes above 0 dB.
 - A container with curves is updated every frame; one without costs nothing.
@@ -4245,6 +4340,65 @@ Example: the hero car's engine pulls back as speed rises (a racing game).
 Engine Blend → Parameter Curves → Speed (m/s): Volume, (0, 0 dB) to (60, -6 dB)
 Wind loop    → Parameter Curves → Speed (m/s): Low Pass, (0, 800 Hz) to (60, 12000 Hz)
 ```
+
+##### Modulators (full version)
+
+A **modulator** moves a property of every sound the container plays over time, on its own: a vibrato, a torch's flicker, a
+swell, a filter that opens as something charges. No parameter and no code. They're in the **Modulators** section of the
+container's Inspector, under Parameter Curves, on every container type. The free version has no Modulators section and
+plays its sounds without them.
+
+There are three kinds:
+
+| Kind | What it does | Its fields |
+|---|---|---|
+| **LFO** | Moves back and forth between From and To, regularly | Shape (Sine, Triangle, Square, Saw Up, Saw Down), Rate (Hz), From, To, Random Start, Fade In (s) |
+| **Random** | Moves between From and To unpredictably | Movement (Drift: glides; Steps: jumps and holds), Rate (new values a second), From, To, Fade In (s) |
+| **Envelope** | A shape from the moment the sound starts, and another when it's stopped | Start, Attack, Peak, Hold, Decay, Sustain, Release, End, in that order: values in the target's unit, times in seconds |
+
+- **Targets and units** are the curves' (the table above): Volume in dB, Pitch in cents, Low Pass and High Pass in Hz.
+  Modulators combine with each other and with the curves as curves do: dB and cents add, the lowest low-pass and the
+  highest high-pass win. Filters move in octaves (500 Hz to 2000 Hz passes 1000 Hz half way).
+- **Every kind starts at its first value** (an LFO at From, an envelope at Start), so nothing jumps at the first sample.
+  A Square's edges, a Saw's drop and a Random step are softened over 20 ms, so they don't click.
+- **+ Add** has ready-made ones, named by what they do: **Vibrato** (pitch), **Tremolo** (volume), **Wobble** (low
+  pass), **Flicker** (volume, random steps), **Drift** (pitch, slow and random), **Swell** (volume envelope), **Pitch
+  Drop** (pitch envelope) and **Filter Sweep** (low-pass envelope); an empty LFO, Random and Envelope; and Paste.
+- **In the Inspector** each modulator is one line in words ("Pitch · LFO, sine · 5.5 Hz · −20 to +20 cents"); open it for
+  a graph of what will be heard and only its kind's fields. Changing the target gives values in the new unit. A ⚠ says
+  what's wrong (a range that does nothing, a rate of 0 or over 20 Hz, a filter that stays open, Release 0 with End
+  different from Sustain, a range the container's Pitch Limit cuts); the **Container Validator** lists the same for the
+  whole project. The ⋮ menu (or a right-click) copies, pastes, duplicates and removes. Undo works, and so does editing
+  several containers at once when they have the same number of modulators.
+- **▶ Listen** plays the container: outside Play mode through the Audition, in Play mode in the game. Each open graph
+  shows a playhead on the play's own clock (a Random one draws the movement that play makes). **■ Stop** stops it as a
+  game's Stop does, so you hear the release; click again to cut it.
+
+**When they move.** One clock per play: every sound of the play (an engine's layers, a Sequence's clips) moves together.
+It starts when the play is first heard (a start scheduled ahead waits), holds while the play is paused, and keeps going
+while its voices are virtual, so a voice that comes back has the value for now. It follows real time (Unity's audio
+clock): slow motion doesn't slow a vibrato. With the Audio Manager's Update Mode on Manual, `Tick(dt)` moves Pepper's
+fades by your `dt`, but modulators still follow real time.
+
+**Stopping and Release.** An envelope's Release runs when its play is stopped: the stop lasts as long as the longer of
+its fade and the longest Release in the play, and its fade ends it. `handle.Stop()` (a 0.1 s fade) on a sound with a
+0.5 s Release plays the release, then fades for its last 0.1 s; `Stop(2f)` fades for 2 s with the release inside it.
+`OnStopping` fires at the stop and `OnFinished` at the end. This holds for every stop: a handle's, a Stop action's
+(Fade 0 too), `container.Stop()`, an emitter switched off with Stop. **Cuts still cut:** `StopImmediate()`, Stop All
+Sounds, steals and Max Instances. A sound stopped before it's heard, and a one-shot that reaches its end, end as before.
+
+**In multiplayer** a networked post's modulators use its seed, so every player hears the same flicker and the same drift.
+A late joiner's loop, and each iteration of a phase-locked loop (§17), read the time since the loop started on the
+network clock, so a slow vibrato over a short loop matches the players who were there all along. Other sounds start their
+modulators when each player hears them, as their clips do.
+
+**Under the hood.** Volume modulators are worked out on the audio thread, every 32 samples (a volume set once a frame
+would step audibly even on a gentle tremolo); pitch and filters once a frame, where a step isn't heard. Rates go up to
+20 Hz; audio-rate effects (FM, ring modulation) aren't what they're for. A volume modulator isn't counted in a voice's
+importance or in a Blend's Silent Layers, so a tremolo's dips don't make a sound virtual. They reach generated engines
+(§4.7) too; on a Loop Engine a pitch modulator resamples its loops, which is fine for a vibrato of a few cents. A container
+with modulators is updated every frame like one with curves: about 0.3 µs a play on the main thread, and 0.04% of a core
+per voice on the audio thread for a volume modulator. Modulators are made in the Inspector: there's no code API for them.
 
 ##### Common Methods
 
@@ -4306,10 +4460,13 @@ Prevents "machine gun effect" where repeated sounds become obviously repetitive.
 ##### Properties
 
 ```csharp
-List<AudioClip> AudioClips { get; }  // Clips to play
-float Volume { get; }                 // Base volume (0-1)
-bool Loop { get; }                    // Loop all clips
+IReadOnlyList<RoutingEntry> Entries { get; }  // What to play: each entry a clip or an Addressables address
+List<AudioClip> AudioClips { get; }           // A copy of the entries' direct clips, kept for older code
+float Volume { get; }                         // Base volume (0-1)
+bool Loop { get; }                            // Loop all clips
 ```
+
+In the Inspector the list is **Entries**.
 
 ##### When to Use
 
@@ -4509,7 +4666,7 @@ Example: Common phrases weight = 5, rare phrases weight = 1
 > keeps its current clip, and its handle finishes when that clip ends. `container.Stop()` stops
 > *every* play of the asset, on any container type; to stop one play, stop its handle. If you need
 > two independent sequences running at once (two alarm panels, two radios), **duplicate the
-> asset** — one SequenceContainer per logical sequence. This is by design for 3.0.
+> asset** — one SequenceContainer per logical sequence. This is by design.
 
 ##### Properties
 
@@ -4711,16 +4868,16 @@ frontAxle.SetParameter(slideSpeed, 3.5f);   // the asphalt Blend under the Switc
 | Setting | What a playing sound does when its value changes | For |
 |---|---|---|
 | **Next Play Only** (default) | Nothing; the next play picks the new value. | One-shots: footsteps, impacts. |
-| **Crossfade** | The new choice starts from its beginning and fades in while the old one fades out, over **Crossfade Time** (seconds, default 0.15), along equal-power curves so the loudness holds steady. | Loops: a tyre's surface bed, an ambience. |
+| **Crossfade** | The new choice starts from its beginning and fades in while the old one fades out, over **Crossfade Time** (seconds, default 0.15), along equal-power curves so the loudness holds steady. | Loops: a tire's surface bed, an ambience. |
 | **Restart** | The old choice fades out as a stolen sound does, over the Audio Manager's **Steal Fade Seconds** (25 ms by default, at least three frames; 0 cuts it in a few ms), and the new one starts at once, at full level. | Loops that must not overlap. |
 
 - The sound keeps its handle: no second `OnStarted`, and `OnFinished` only when it really ends.
-- If the value flips back while the old choice is still fading out (a car clipping a kerb), the old one fades back up; no second copy starts.
+- If the value flips back while the old choice is still fading out (a car clipping a curb), the old one fades back up; no second copy starts.
 - When the old choice has faded to silence, its voices stop. A Sequence in it starts no more clips.
 - During a crossfade the sound plays both choices, so it uses their voices together for that moment. If the voice pool is too full for that, the old choice is cut at once and the new one takes its voices.
 - A sound that is virtual (far away, or less important than the ones playing) changes virtually: the new choice starts silent and takes no other sound's real voice.
 - A paused sound doesn't follow; it catches up when resumed.
-- A value with no entry and no Default Container fades the sound out to silence. It stays alive, and comes back when the value has an entry again. That holds once the sound plays: when the value has no entry at the post itself, nothing starts and the post ends at once (its handle is finished). A loop posted once and kept (a tyre bed on a car that may start in the air) needs a Default Container.
+- A value with no entry and no Default Container fades the sound out to silence. It stays alive, and comes back when the value has an entry again. That holds once the sound plays: when the value has no entry at the post itself, nothing starts and the post ends at once (its handle is finished). A loop posted once and kept (a tire bed on a car that may start in the air) needs a Default Container.
 
 ```csharp
 // Each car's rear tyre bed follows the car's surface; the front axle has its own.
@@ -4730,7 +4887,7 @@ frontAxle.SetSwitch(surface, "Asphalt");    // the front axle stays on asphalt u
 
 ##### Switch Group assets
 
-**Create > PepperSFX > States and Parameters > Switch Group** makes a group asset: its **Group Name** (empty = the asset's name), its **Values** (Asphalt, Kerb, Grass) and a **Default Value** read when nothing is set. Give it to the Switch's **Switch Group** field (the Switch inspector's **Create Switch Group Asset From Name** button makes one from the name and the entries' values), and each entry's value becomes a dropdown.
+**Create > PepperSFX > States and Parameters > Switch Group** makes a group asset: its **Group Name** (empty = the asset's name), its **Values** (Asphalt, Curb, Grass) and a **Default Value** read when nothing is set. Give it to the Switch's **Switch Group** field (the Switch inspector's **Create Switch Group Asset From Name** button makes one from the name and the entries' values), and each entry's value becomes a dropdown.
 
 - A group name and an asset with that name are **one switch**: `AudioManager.SetSwitch("Surface", "Grass")`, state and event SetSwitch actions, and a Switch that only names "Surface" all read and write the asset's switch.
 - Setting a value that isn't in the asset's Values warns once per value (a typo would otherwise just play the Default Container).
@@ -4739,7 +4896,7 @@ frontAxle.SetSwitch(surface, "Asphalt");    // the front axle stays on asphalt u
 
 ##### Driven by a parameter
 
-A group can take its value from a parameter: set **Driven By** (a Parameter asset) and its **Ranges**, each a value and where it starts, running up to the next one's start. For example a tyre's slide speed picks Grip from 0, Slide from 0.3 and Skid from 0.7.
+A group can take its value from a parameter: set **Driven By** (a Parameter asset) and its **Ranges**, each a value and where it starts, running up to the next one's start. For example a tire's slide speed picks Grip from 0, Slide from 0.3 and Skid from 0.7.
 
 - The parameter is read in each sound's scopes, so each axle can drive its own (set the slide speed on that axle's handle).
 - **Hysteresis** (in the parameter's unit) is how far past a boundary the parameter must go before the value changes, so a value sitting on 0.3 doesn't flicker between Grip and Slide. Each playing sound remembers its own range.
@@ -4863,9 +5020,9 @@ public class BlendEntry
 
 **Volume Curves** (the default, and every Blend made before 3.1): each layer's level is its own drawn curve against the Blend's parameter, 0 to 1.
 
-**Regions:** each layer plays in a region of the parameter and crossfades with its neighbours, so nothing has to be drawn:
+**Regions:** each layer plays in a region of the parameter and crossfades with its neighbors, so nothing has to be drawn:
 - Give each layer its **Root Value**: for an engine loop, the RPM it was recorded at.
-- Press **Auto Layout** in the inspector. It sorts the layers by root and gives each one a region from half way to the lower neighbour's root to half way to the upper one's; each crossfade is centred on that half-way point and covers **Auto Layout Fade** of the gap (0.5 = half). The lowest layer reaches down to the parameter's Min and the highest up to its Max. Edit the numbers afterwards if you like.
+- Press **Auto Layout** in the inspector. It sorts the layers by root and gives each one a region from halfway to the lower neighbor's root to halfway to the upper one's; each crossfade is centered on that halfway point and covers **Auto Layout Fade** of the gap (0.5 = half). The lowest layer reaches down to the parameter's Min and the highest up to its Max. Edit the numbers afterwards if you like.
 - **Crossfade Shape:** **Equal Power** (the default) keeps the loudness steady when the layers are separate recordings, like engine loops at different RPMs: each is at -3 dB at the middle. **Linear** suits layers recorded together (-6 dB at the middle). **S-Curve** eases in and out.
 
 The inspector lists every layer's region.
@@ -4970,19 +5127,21 @@ RTPC: "DistanceToPlayer"
 
 #### 4.7 Generated Engines (Unity 6.3 and later)
 
+> **Full version only.** In the free version, build an engine as a loop blend (the Vehicle Engine RPM recipe, §3).
+
 Three engines are computed while they play (Unity 6.3's audio generators) instead of read from clips at a pitch. The
-**Loop Engine** plays the loop sets the Engine Builder makes without the pitch changing how big the car sounds. The
-**Granular Engine** cuts a recorded or synthesised sweep into engine cycles and plays them at the car's RPM, so a fast
+**Loop Engine** plays the loop sets the Engine Designer makes without the pitch changing how big the car sounds. The
+**Granular Engine** cuts a recorded or synthesized sweep into engine cycles and plays them at the car's RPM, so a fast
 rev glides through every RPM with no band crossfade. The **Additive Engine** adds the engine's firing orders as sine
 tones, for weight. All three are containers on Pepper's voices like any other: buses, panning, Doppler, filters, pause,
 virtual voices and Blend nesting all apply. They are in the `SFXSystem.Generators` assemblies, which compile only on
-**Unity 6000.3 and later**; on earlier versions they don't exist, and the rest of Pepper is unchanged.
+**Unity 6.3 and later**; on earlier versions they don't exist, and the rest of Pepper is unchanged.
 
 **Which engine when:**
-- **A loop blend** (the engine recipe, §3; the Engine Builder, §10.8): steady character, predictable, every behaviour a
-  layer you control, on any Unity. Its weaknesses: each loop is pitched by playing it faster or slower, so the car
-  sounds smaller above a loop's RPM and bigger below it, and fast revs, where each loop is stretched until its
-  neighbour takes over.
+- **A loop blend** (the engine recipe, §3; the Engine Designer, §10.7.2): steady character, predictable, every behavior a
+  layer you control, on any Unity. Its weaknesses are the pitch and fast revs: each loop is pitched by playing it faster
+  or slower, so the car sounds smaller above a loop's RPM and bigger below it, and on a fast rev each loop is stretched
+  until its neighbor takes over.
 - **A Loop Engine** (below): the same loops, played so the car keeps its size at every RPM, on one voice per car. The
   first choice for loops on Unity 6.3 and later.
 - **A granular engine:** the best response and transitions, from two sweeps per car. Its weakness is a held RPM, which
@@ -4999,17 +5158,18 @@ into pieces one bang long and lays the pieces closer together or further apart a
 them (PSOLA, pitch-synchronous overlap-add): the bangs come faster or slower, and the ringing inside each piece, the
 car's resonance, doesn't change.
 
-**1. Build it** with the Engine Builder (§10.8): **Build As: Loop Engine** makes a **Loop Set** for each set of loops,
+**1. Build it** with the Engine Designer (§10.7.2): **Build As: Loop Engine** makes a **Loop Set** for each set of loops,
 cuts them, and makes the Loop Engine and its Persistent event. From a loop Blend you already have: **Create >
-PepperSFX > Settings > Loop Set (Unity 6.3+)**, fill it from the RPM Blend and press **Cut** (§10.11), then **Create >
+PepperSFX > Settings > Loop Set (Unity 6.3+)**, fill it from the RPM Blend and press **Cut** (§10.7.3), then **Create >
 PepperSFX > Containers > Loop Engine (Unity 6.3+)**.
 
 **2. Its settings:**
 - **Rpm** and **Load**: the same parameters a loop blend reads. Without Load it plays on load only.
 - **On Load** and **Off Load**: the two Loop Sets, blended by load at equal power. With one set, put it in On Load.
 - **Crossfade Share** (0.5) and **Crossfade Shape** (Equal Power): each loop plays from halfway to its lower
-  neighbour's RPM to halfway to its upper one's and crossfades over this share of the gap, as the Engine Builder lays
-  out a Blend.
+  neighbor's RPM to halfway to its upper one's and crossfades over this share of the gap, as the Engine Designer lays
+  out a Blend. A crossfade can be moved on its own on the Engine Designer's RPM map (§10.7.2), to stagger the off-load
+  set's crossfades from the on-load set's, say; the Loop Set keeps it.
 
 **3. Play it** like any engine: one Persistent event with a Target Bus, posted on the car's Audio Emitter. The game
 writes RPM and load as it does for a loop blend; nothing in its code changes. Tune it in the **Audition** (§10.5).
@@ -5032,29 +5192,31 @@ development PC without Burst; one set costs less. Not yet measured on a Steam De
 
 **1. Make the sweeps.** An **on-load sweep** is the engine climbing at full throttle, idle to redline; an **off-load
 sweep** is it falling with the throttle closed. Mono (or folded to mono), steady and slow enough to give at least 10
-grains per 1000 RPM: 10 s from 1000 to 9000 RPM is plenty. A synthesised sweep is ideal, because its RPM is known
-exactly: note its range and whether it moves in a straight line or evenly in pitch (most synthesisers). Set each clip to
+grains per 1000 RPM: 10 s from 1000 to 9000 RPM is plenty. A synthesized sweep is ideal, because its RPM is known
+exactly: note its range and whether it moves in a straight line or evenly in pitch (most synthesizers). Set each clip to
 **Decompress On Load**: the engine reads its samples.
 
-**2. Cut them into grains** with **Window > PepperSFX > Engines > Engine Grains** (§10.10). Each sweep becomes a **Grain
-Table**: one grain per engine cycle (two turns), tagged with its RPM.
+**2. Build it** in the **Engine Designer** (§10.7.2, §10.7.4): **Build As: Granular**, drag in the sweeps (and an idle
+loop), check each sweep's RPM settings with **Analyze**, then **Build**. Each sweep becomes a **Grain Table**: one grain
+per engine cycle (two turns), tagged with its RPM; the engine and its Persistent event are made with them.
 
-**3. Make the engine:** **Create > PepperSFX > Containers > Granular Engine (Unity 6.3+)**.
-- **Rpm** and **Load**: the same parameters a loop engine reads (EngineRpm, EngineLoad01). Without Load it plays on
+**3. The engine's settings** (in its Inspector; by hand, **Create > PepperSFX > Containers > Granular Engine (Unity
+6.3+)**):
+- **Rpm** and **Load**: the same parameters a loop blend reads (EngineRpm, EngineLoad01). Without Load it plays on
   load only.
 - **On Load** and **Off Load**: the two Grain Tables, blended by load at equal power.
 - **Idle** and **Idle Rpm** (optional): an idle loop and the RPM it was recorded at. Below Idle Rpm the idle plays
   alone, pitched to the RPM; between it and the sweeps' lowest RPM the two crossfade.
 - **Crossfade Ms** (3): how long each grain fades into the next. The grains are cut in phase, so the fade's gains sum to
   1 and a join isn't heard.
-- **Variation** (2): at each grain, a random pick among up to this many neighbours within half a semitone of the RPM,
+- **Variation** (2): at each grain, a random pick among up to this many neighbors within half a semitone of the RPM,
   so a held RPM never repeats one grain.
 
 Each grain is played by the RPM the sweep had at every point of it, not by its average: the sweep climbed while the
-grain was recorded, and played at one speed a held RPM would warble once a cycle (fixed after `3.1.0-dev.11`).
+grain was recorded, and played at one speed a held RPM would warble once a cycle.
 
 **4. Play it** like any engine: an event with **Persistent** on and a **Target Bus**, posted on the car's Audio Emitter
-(§3.4). The game writes RPM and load on the emitter as it does for a loop engine; nothing in the game's code changes.
+(§3.4). The game writes RPM and load on the emitter as it does for a loop blend; nothing in the game's code changes.
 Each car's voice reads its own values. A generated engine moves to each frame's values over the time that frame took,
 so a rev climbs at an even pace whatever the frame rate; it hears them about a frame and two audio buffers late
 (25–75 ms).
@@ -5066,11 +5228,13 @@ rev. Generators play outside Play mode.
 frequency, RPM × **Cylinders** ÷ 120 (Cylinders is a scale, as in Loop Analysis: 6 under loops or sweeps tuned to notes
 at RPM ÷ 20 Hz). Each order (0.5, 1, 1.5, 2… up to 16 of them) has a level **Off Load** and **On Load**, and the load
 moves between them; a little noise, low-passed at **Noise Brightness** times the firing frequency, takes the edge off.
-It isn't a whole engine: on its own it sounds synthetic. Put it under an engine in a Blend:
+It isn't a whole engine: on its own it sounds synthetic. Put it under an engine in a Blend: the Engine Designer's **Add An
+Additive Layer** does it for you (§10.7.2), and shapes its orders. By hand, give each layer a flat **Volume Curve** at 1
+(a layer's default curve rises from 0, and there is no blend parameter to raise it):
 
 ```
 Car_Engine (Blend, 3D, no blend parameter; each layer at full level)
-├── Car_Granular   (Granular Engine)            or the Engine Builder's loop tree
+├── Car_Granular   (Granular Engine)            or the Engine Designer's loop tree
 └── Car_Weight     (Additive Engine, Volume 0.3)
 ```
 
@@ -5090,12 +5254,18 @@ GeneratorCost.Measuring = false;
 ```
 
 **Good to know:**
-- A Grain Table keeps a reference to its sweep, not a copy: re-analyse after editing the sweep, and the next play
+- A Grain Table keeps a reference to its sweep, not a copy: press **Analyze** again after editing the sweep, and the next play
   reads it again. A Loop Set keeps references to its loops' clips the same way: cut it again after changing a loop,
   its clip or Pieces Per Repeat, or that loop plays nothing.
 - Below the sweeps' lowest RPM with no idle loop, and across a gap in the sweep, the nearest grain is stretched. Below
   a Loop Set's lowest loop and above its highest, that loop is stretched, at most 12 semitones.
 - A Sequence container can't hold a generator (its entries are clips).
+- A clip with **Load In Background** on can't be read until Unity has loaded it: an engine posted before then is silent
+  and starts once its clips are in. Each clip must also be **Decompress On Load** in every platform override it has,
+  not only the Default settings; the tools and the Container Validator check and set both.
+- With no RPM parameter an engine stays at its idle: a Granular Engine at its Idle Rpm, a Loop or Additive Engine at
+  900 RPM, as the Container Validator says.
+- A Loop Engine voice fades in over its first 5 ms, so a play never starts on a bang at full level.
 - The Container Validator checks generator containers: nothing to play, no RPM parameter, a table with no grains, a
   sweep that can't be read, an off-load sweep with no Load parameter, a silent additive layer; for a Loop Engine, a
   Loop Set with no loops, loops not cut for their clips, clips that can't be read, a cut the analysis flagged, two
@@ -5158,7 +5328,7 @@ if (length.IsKnown && startAt < length.Shortest) otherCar.Post(whooshEvent, pass
 public enum ActionType
 {
     Play,              // Play a container
-    Stop,              // Stop a container (only plays this event started)
+    Stop,              // Stop the sounds this event started
     Pause,             // Pause this event's voices
     Resume,            // Resume this event's paused voices
     SetSwitch,         // Set a switch value
@@ -5179,9 +5349,9 @@ Stop, Pause and Resume only affect sounds started by the same event. They can't 
 [Serializable]
 public class EventAction
 {
-    public ActionType actionType;
+    public ActionType type;
     public ActionScope scope;                // Stop/Pause/Resume: All (default) or ThisEmitter
-    public AudioContainer container;         // For Play/Stop/CrossFade
+    public AudioContainer container;         // Play: the one to play; CrossFade: the one to fade in
     public AudioBus targetBus;               // Play/CrossFade routing; TriggerDucking's trigger bus
     public float delay;                      // Delay before executing (seconds)
     public float fadeDuration;               // Stop fade-out; CrossFade/SetRTPC/SetState transition;
@@ -5192,16 +5362,14 @@ public class EventAction
     public string switchValue;
 
     // For SetRTPC
-    public string rtpcParameter;
+    public string rtpcName;
     public float rtpcValue;
 
-    // For SetState
+    // For SetState (its transition time is fadeDuration)
     public string stateName;
-    public float stateTransitionTime;
 
     // For CrossFade
-    public AudioContainer fromContainer;
-    public AudioContainer toContainer;
+    public AudioContainer fadeFromContainer; // The one to fade out
     public CrossfadeType crossfadeType;
 }
 ```
@@ -5270,7 +5438,7 @@ Behavior: Stop the lowest-priority play
 Use For: Mixed priority scenarios
 ```
 
-The steal is checked when a post arrives and before its actions run: if the event is already at `maxInstances`, one play is stopped immediately to make room.
+The steal is checked when a post arrives and before its actions run: if the event is already at `maxInstances`, one play is ended to make room. It fades out over the Audio Manager's Steal Fade Seconds (§3.2), and the new one starts at once.
 
 ##### Per Audio Emitter
 
@@ -5334,7 +5502,7 @@ public AudioMultiHandle PostMultiPosition(Transform[] transforms, GameObject sou
 public AudioMultiHandle PostMultiPosition(AudioMultiPositionEmitterParent emitterParent, GameObject source = null)
 ```
 
-The array overloads play in **synchronized** mode. The `AudioMultiPositionEmitterParent` overload uses the mode set on that component instead, SingleEmitter or Decorrelated (see §8).
+The array overloads play in **synchronized** mode. The `AudioMultiPositionEmitterParent` overload uses the mode set on that component instead, SingleEmitter (the default) or Decorrelated, neither of them synchronized (§8.2).
 
 ##### How It Works
 
@@ -5361,7 +5529,10 @@ The array overloads play in **synchronized** mode. The `AudioMultiPositionEmitte
 
 ```csharp
 string BusName { get; }                  // Identifier
-AudioBus ParentBus { get; }              // Hierarchy
+AudioBus ParentBus { get; }              // Hierarchy: the bus it goes into, empty = the master bus (§6.10)
+AudioBus OutputBus { get; }              // ParentBus, or the master bus when that is empty
+bool IsMasterBus { get; }                // Ticked as the project's master bus
+static AudioBus Master { get; }          // The running master bus (null in edit mode or with none)
 AudioMixerGroup MixerGroup { get; }      // Unity AudioMixer integration
 float VolumeDb { get; }                  // Volume in decibels (the asset's; SetVolume(dB) changes it)
 float VolumeMultiplier { get; }          // Linear multiplier (0-1)
@@ -5393,11 +5564,11 @@ float db = 20f * Mathf.Log10(linear);
 
 **Key dB Values:**
 ```
- +6 dB = 2x louder
+ +6 dB = ~2x the level (2.0 linear)
   0 dB = No change (1.0 linear)
- -6 dB = ~0.5x quieter
--12 dB = ~0.25x quieter
--20 dB = ~0.1x quieter
+ -6 dB = ~half the level (0.5 linear)
+-12 dB = ~a quarter of the level (0.25 linear)
+-20 dB = a tenth of the level (0.1 linear)
 -80 dB = Silence (effective zero)
 ```
 
@@ -5423,18 +5594,20 @@ public float GetFinalVolume()
 
 private float ChainGain(out bool soloed)
 {
-    soloed = solo;
-    if (mute) return 0f;                       // mute wins, here or on any parent
-
-    float parent = 1f;
-    if (parentBus != null)
+    soloed = false;
+    float gain = 1f;
+    int step = 0;
+    // One walk up: Up is the Parent Bus, or the master bus when it is empty (§6.10). A loop of Parent Buses set
+    // from code ends where it comes back round, each bus counted once (the Console warns once).
+    for (var bus = this; bus != null; bus = Up(this, bus, step++))
     {
-        parent = parentBus.ChainGain(out bool parentSoloed);
-        soloed |= parentSoloed;
+        soloed |= bus.solo;
+        if (bus.mute) return 0f;               // mute wins, here or on any parent
+        // The asset's Volume, the states' offset and the player's volume (§6.8), in dB: all three reach child buses.
+        float linearDb = Mathf.Pow(10f, (bus.volumeDb + bus.stateOffsetDb + bus.playerVolumeDb) / 20f);
+        gain *= bus.volumeMultiplier * linearDb * bus.duckingValue * bus.curveGain;
     }
-    // The asset's Volume, the states' offset and the player's volume (§6.8), in dB: all three reach child buses.
-    float linearDb = Mathf.Pow(10f, (volumeDb + stateOffsetDb + playerVolumeDb) / 20f);
-    return volumeMultiplier * linearDb * duckingValue * curveGain * parent;
+    return gain;
 }
 ```
 
@@ -5450,7 +5623,7 @@ Master
 Sounds posted straight to SFX or Master: silenced.
 ```
 
-Solo is for authoring: the Mixer window's and the Audio Profiler's **S** buttons set it (Alt-click in the Mixer solos one bus and clears the rest), and **Clear Solos** turns them all off. A solo change reaches every sound already playing, paused and virtual ones too.
+Solo is for authoring: the Mixer window's **S** buttons set it (§10.12; Alt-click solos one bus and clears the rest on show), and **Clear Solos** turns off those on show. A solo change reaches every sound already playing, paused and virtual ones too.
 
 #### 6.4 Ducking System
 
@@ -5460,7 +5633,7 @@ Solo is for authoring: the Mixer window's and the Audio Profiler's **S** buttons
 
 Ducking is **triggered**, not driven by what the bus is playing: an event's **TriggerDucking** action (its Fade Duration is the hold time) or a call to `bus.TriggerDucking(holdSeconds)` starts it (or `targetBus.ApplyDucking(dB, attack, hold, release)` from code). Each target then fades down over the attack, holds, and fades back up over the release. The duck runs on the **target** bus's **Ducking Time**: Scaled (the default, game time, so a duck freezes part way while the game is paused) or Unscaled (real time, so it completes during a pause).
 
-**Ducks combine: the deepest wins.** Each trigger is a duck of its own, and while several run on one bus it follows the deepest at each moment, so none cuts another short: nitro pressed twice gives one continuous duck released after the second press's hold, and a short UI duck during a dialogue duck leaves the dialogue duck as it was. A new duck starts from the level the bus is at, so re-triggering the same duck sounds exactly as one envelope restarting did. (Before 3.1.0-dev.7 the last trigger replaced the duck in progress, so a short or shallow one could cut a long or deep one short.)
+**Ducks combine: the deepest wins.** Each trigger is a duck of its own, and while several run on one bus it follows the deepest at each moment, so none cuts another short: nitro pressed twice gives one continuous duck released after the second press's hold, and a short UI duck during a dialogue duck leaves the dialogue duck as it was. A new duck starts from the level the bus is at, so re-triggering the same duck sounds exactly as one envelope restarting did. (Before 3.1.0 the last trigger replaced the duck in progress, so a short or shallow one could cut a long or deep one short.)
 
 ##### Configuration
 
@@ -5508,6 +5681,8 @@ Dialogue event: Play the line, plus a TriggerDucking action with Fade Duration =
 - Use Unity's built-in effects (reverb, EQ, etc.)
 - Visual mixing interface
 - Snapshots and ducking (separate from SFX System ducking)
+
+**Sends** (an effect send to a reverb or delay) are set on the bus's Mixer Group in Unity's Audio Mixer, or with a Reverb Send Bus (§15). The bus asset's old Effect Sends list was read by nothing, so since 3.1.3 neither the bus Inspector nor Sound Builder (Advanced) shows it; values saved before stay in the asset.
 
 #### 6.6 Parameter Curves on a Bus
 
@@ -5578,6 +5753,40 @@ int now = othersBus.RealVoiceCount;   // real voices of its sounds and its child
 - **Over it, the least important of those sounds go virtual,** a whole sound at a time, exactly as over the Audio Manager's Max Real Voices (§3.2, Voice Virtualization): when a sound starts, and in the voice pass, with the same stickiness. They keep their place and come back in step when there is room. A single sound with more voices than the cap keeps its most important ones.
 - **It never ends a sound,** so it frees no voices in the pool: that is still the pool's business (Real + Virtual + Steal Headroom).
 - The Audio Manager's Max Real Voices still applies on top. The bus inspector shows the live count in Play mode.
+
+#### 6.10 The Master Bus
+
+*Since 3.1.3.* One bus is the **master bus**: the top of the mix. **Every bus with no Parent Bus goes into it, and every sound with no Target Bus plays on it,** so its volume, mute, solo, ducking, pause and voice cap reach everything.
+
+**Making one:** select the Audio Manager and click **Create Master Bus** at the bottom of its Inspector. It makes a bus named Master, ticks **Master Bus** on it, sets its Mixer Group to the Master group of the mixer your buses use, and puts it in the Audio Manager's **Master Bus** field. Or tick **Master Bus** on a bus you already have: it becomes the master, any other bus loses the tick, its own Parent Bus is cleared, and the Audio Manager in the open scene gets it too. Not in Play mode: the tick is grayed out while the game runs, and the other ways to make a master say to stop Play mode first (a change then would be undone on the Audio Manager when Play mode ends, but not on the bus).
+
+- **Leave Parent Bus empty** and the bus goes into the master. The inspector says so under the field. Setting it to the master bus does the same thing.
+- **The master goes into nothing.** Its inspector hides Parent Bus, and one set from code is ignored, so no loop can form through it.
+- **A sound with no Target Bus** takes the master's level, and keeps its container's Mixer Group if it has one. With none, it flows into the master bus's Mixer Group (usually the mixer's Master group), so the effects and snapshots there reach it: before 3.1.3 such a sound skipped the Audio Mixer and went straight to Unity's output. Setting a Target Bus still sends it through that bus's Mixer Group, as before.
+- **The master is never a Target Bus.** Leaving Target Bus empty is how a sound reaches it, so the event inspector, both Sound Builders and the Engine Designer won't take the master there (the window says why), and an empty Target Bus says "Empty: plays on the master bus". Nor can a bus duck the master: the master holds the bus doing the ducking too. An event or bus that already points at the master, from before 3.1.3 or from code, still works; the field shows a warning with a **Clear** button, and the Container Validator reports it with a Fix that empties it. The sound still plays on the master; the one difference is that a container's own Mixer Group, which the master as Target Bus skipped, is used again.
+- **The Sound Builders never make the master.** Their Bus choice is a new bus, an existing one (not the master) or none (**None: play on the master bus** in Simple, **No bus** in Advanced). A new bus goes into the master unless you set **Goes Into** (Simple) or its Parent Bus (Advanced), and Advanced doesn't offer the Master Bus tick on the bus it makes. With no master in the project yet, their bus section has a **Create Master Bus** button.
+- **The Audition** (§10.5) plays with the project's master bus too, so an event sounds there as it will in the game.
+- **The Audio Manager's Master Bus field is what the game uses**, and it is what puts the bus in your builds. With the field empty, the manager uses a loaded bus ticked Master Bus. The tick is how the editor's tools (the bus inspector, the Audio Explorer, the Container Validator, the Bus Routing window) know the master without a scene open. The Audio Manager's Inspector points out a field and a tick that disagree, with a button for each fix.
+- **The Mixer window has no Master slider** since 3.1.3: the master bus's strip, always on the right of the Buses tab, is the mix's master (§10.12). `SetMasterVolume` (a separate level on every sound, for a Settings page, §6.8) is still there in code; while the game runs with it below full, the Mixer's toolbar says so.
+- **With no master bus nothing changes** from before 3.1.3: a bus with no parent is a top of its own, and a sound with no Target Bus is on no bus. The Audio Manager warns once at startup ("Master bus not assigned").
+
+**Upgrading from 3.1.2 or earlier:** if your Audio Manager already has a Master Bus, buses you left without a parent now go into it, and events with no Target Bus play on it. With the master at 0 dB, unmuted and unpaused, nothing sounds different. If it is below 0 dB, those buses and sounds get that much quieter: set their Parent Bus or Target Bus as you want them, or bring the master to 0 dB. A sound with no Target Bus whose container has no Mixer Group now goes through the master's Mixer Group instead of skipping the mixer, so effects there (a limiter on the mixer's Master group, say) reach it. Then tick **Master Bus** on it (the Audio Manager's Inspector offers the button), and let the Container Validator find any event that had the master as its Target Bus.
+
+#### 6.11 The Bus Routing Window (full version)
+
+*Since 3.1.3.* **Window > PepperSFX > Mixing > Bus Routing** shows every bus in the project as a node, wired into the bus it goes into, with the master bus on the right. It is where you see and change how the mix is put together, without opening each bus.
+
+- **Each bus has an In and an Out.** In (left) takes the buses that go into it; Out (right) goes to the bus it goes into. The master has no Out.
+- **Route a bus:** drag its Out onto another bus's In. That sets its Parent Bus. A route that would make a loop (into itself, or into a bus below it) isn't offered.
+- **Back into the master:** select its wire and press Delete, or right-click the wire. Its Parent Bus is then empty.
+- **Many at once:** box-select several buses (or Ctrl-click them), right-click, **Route Into** and pick the bus. Or **Group Into a New Bus…**: name it, and it makes the bus (next to the first one, going where they all went, with that bus's Mixer Group) with all of them in it. Three cars into a new Vehicles bus is one step.
+- **Each change is one undo step** (Ctrl+Z).
+- **Used by:** each node's list names what uses the bus: the events that play on it or crossfade into it (with their container), the events that trigger its ducking, the buses that duck it, the states that set it. The master's list includes the events with no Target Bus. Click a line to select that asset.
+- **Its level:** the node shows the bus's Volume, and M, S or P while it is muted, soloed or paused. Everything else is edited in the Inspector, which shows the buses you select in the graph.
+- **Mixer mismatch:** a bus's Parent Bus carries Pepper's level, but where its sound flows is its Mixer Group's place in Unity's mixer, so the effects on a parent's group (a bus curve's low-pass, an EQ) reach a child only if the child's group flows through it. When a bus's Mixer Group doesn't flow into the group of the nearest bus above it that has one, its node says so in yellow, and **Match mixer** moves the group under that one in the Audio Mixer, as dragging it in Unity's Audio Mixer window would (undoable). It can't move a group between two mixers, or a mixer's Master group: the button says why. A bus with no Mixer Group of its own isn't checked: it is Pepper's level only.
+- **Right-click** for **New Bus…**, **Make … the Master Bus**, **Select in Project** and **Frame All**; in the full
+  version, with one bus selected, **Open Loudness Meter** too (§10.13). The search box selects and frames the buses whose name contains what you type.
+- Pan with the middle mouse button or Alt-drag; zoom with the wheel. The nodes place themselves; they can't be dragged.
 
 ---
 
@@ -5664,9 +5873,9 @@ public class BusVolumeProperty
 ```
 State: "Underwater"
 BusVolumes:
-  - SFX Bus: -9 dB (muffle sounds)
+  - SFX Bus: -9 dB (quieter)
   - Music Bus: -12 dB (distant music)
-  - Dialogue Bus: -6 dB (slightly muffled)
+  - Dialogue Bus: -6 dB (a little quieter)
 ```
 
 ##### SwitchProperty
@@ -5796,8 +6005,10 @@ SwitchValues:
 RtpcValues:
   - "Underwater": 1.0
 
-TransitionTime: 1.5s
+Set with: SetState("Underwater", 1.5f)
 ```
+
+The transition time isn't part of the state: it is `SetState`'s second argument, so the same state can come in quickly or slowly.
 
 **Pause State:**
 ```
@@ -5809,7 +6020,7 @@ BusVolumes:
   - Music: -12dB
   - UI: 0dB (unchanged)
 
-TransitionTime: 0.3s
+Set with: SetState("Paused", 0.3f)
 ```
 
 **Combat State:**
@@ -5821,7 +6032,7 @@ RtpcValues:
   - "MusicIntensity": 1.0
   - "HeartbeatIntensity": 0.7
 
-TransitionTime: 2.0s
+Set with: SetState("InCombat", 2.0f)
 ```
 
 ---
@@ -5836,7 +6047,7 @@ TransitionTime: 2.0s
 
 **Challenge:** Without synchronization, speakers have phasing issues (sounds canceling out).
 
-**Solution:** DSP-scheduled playback ensures sample-accurate synchronization.
+**Solution:** DSP-scheduled playback ensures sample-accurate synchronization. Posting the emitters' positions or transforms does this; posting the Emitter Parent component itself plays its Multi Position Type instead, which isn't synchronized (§8.2).
 
 #### 8.2 Architecture
 
@@ -5847,6 +6058,7 @@ TransitionTime: 2.0s
 **Properties:**
 ```csharp
 int maxEmitters = 16;                    // Limit (1-16)
+MultiPositionType multiPositionType = MultiPositionType.SingleEmitter;   // How PostMultiPosition(parent) plays (below)
 bool autoFindChildren = true;            // Auto-detect children
 bool autoUpdateChildren = true;          // Update when hierarchy changes
 ```
@@ -5861,6 +6073,13 @@ void DisableAllEmitters();
 void SetAllVolumes(float volume);
 void RefreshChildren();
 ```
+
+**Multi Position Type** is how `PostMultiPosition(parent)` plays. Neither choice is sample-synchronized:
+
+- **SingleEmitter** (the default): the sound plays **once**, at the emitter nearest the listening point. It glides to whichever is nearest as the listener moves (**Position Lerp Time**), and sounds wider when the listener is among the emitters (**Use Spread Curve**, **Min Spatial Blend**). For an ambience spread over an area: rain, wind, a river.
+- **Decorrelated**: every emitter plays, each from a random point in the clip (up to **Max Random Offset** seconds in) and slightly detuned (up to **Max Pitch Variation Cents**). They are deliberately out of step, so they don't comb-filter. For a loop on visible speakers when they needn't be in step.
+
+**For every emitter on the same sample** (§8.3), post the emitters' transforms instead: `PostMultiPosition(parent.GetActiveTransforms())`. That overload doesn't read the children's Volume Multiplier; set each emitter's level on the handle (`SetVoiceVolumeScale`, §3.3).
 
 ##### AudioMultiPositionEmitterChild
 
@@ -5906,7 +6125,7 @@ foreach (var position in emitterPositions)
 }
 ```
 
-**Result:** All speakers start at exact same DSP sample, perfect synchronization.
+**Result:** All speakers start at exact same DSP sample, perfect synchronization. This is what `PostMultiPosition` does with an array of positions or transforms.
 
 #### 8.4 Setup Tutorial
 
@@ -5927,10 +6146,10 @@ foreach (var position in emitterPositions)
 4. Repeat for 8 speakers in circle pattern
 ```
 
-**Step 2: Create Children (Auto - Inspector Button)**
+**Step 2: Create Children (Auto - the component's menu)**
 ```
 1. Select parent
-2. In Inspector, click "Create 8 Child Emitters (Circle Pattern)"
+2. In Inspector, open the component's ⋮ menu (or right-click its title) and choose "Create 8 Child Emitters (Circle Pattern)"
 3. Automatically creates 8 speakers in circle
 ```
 
@@ -5954,7 +6173,9 @@ public class NightclubAudio : MonoBehaviour
     void Start()
     {
         var parent = GetComponent<AudioMultiPositionEmitterParent>();
-        musicHandle = musicEvent.PostMultiPosition(parent);
+        // Its transforms, so every speaker starts on the same sample (§8.2).
+        // PostMultiPosition(parent) would play its Multi Position Type instead.
+        musicHandle = musicEvent.PostMultiPosition(parent.GetActiveTransforms());
 
         Debug.Log($"Playing on {musicHandle.VoiceCount} speakers");
     }
@@ -5986,6 +6207,8 @@ emitterChild.IsActive = false; // Disable this speaker
 emitterParent.DisableAllEmitters();
 emitterParent.EnableAllEmitters();
 ```
+
+Both are read when the event is posted: a change reaches the next post, not a sound already playing (for that, use the handle's `SetVoiceVolumeScale` and `StopVoice`, §3.3). Volume Multiplier is read only by `PostMultiPosition(parent)`; `GetActiveTransforms()` leaves inactive emitters out.
 
 **Directionality (Scene view only):**
 ```csharp
@@ -6027,7 +6250,7 @@ Result: Enveloping soundscape
 #### 8.7 Performance Considerations
 
 **Voice Count:**
-- 1 multi-position event with 8 emitters = 8 voices
+- 1 multi-position post on 8 emitters = 8 voices, synchronized or Decorrelated (times the voices one play of its container starts); in SingleEmitter mode, 1
 - Monitor total voice count: `AudioManager.Instance.GetStatistics()`
 
 **Instance Limiting:**
@@ -6037,12 +6260,12 @@ MaxInstances: 1  ← Only one instance of entire array
 ```
 
 **Occlusion:**
-- Each emitter can be individually occluded
+- Each emitter's voice is occluded on its own, with its own rays
 - Can be expensive with many emitters
-- Consider disabling occlusion for some emitters
+- It is the container's setting, so it is on for all of a post's emitters or none of them
 
 **Distance Culling:**
-- Virtualization works per-voice
+- Virtualization works per play: each emitter's voices are one play, and go virtual together
 - Under voice pressure, distant emitters are virtualized first (importance falls with distance)
 - No special handling needed
 
@@ -6073,6 +6296,8 @@ Desktop/Console: 32-64 real voices
 Mobile: 16-24 real voices
 VR: 24-32 real voices (high frame rate priority)
 ```
+
+In the full version, set these per platform, and for your own profiles (a Steam Deck, a low-end PC), in Platform Settings (§9.6).
 
 ##### Voice Stealing Strategies
 
@@ -6182,16 +6407,19 @@ Quality: 60-70%
 Reason: Long loops, stream from disk
 ```
 
+These are a clip's Default tab. In the full version, Platform Settings lowers the sample rate, the quality and Decompress On Load per platform, in each clip's platform tabs (§9.6, Clips).
+
 ##### Resource Loading Strategy
 
 **Startup (Automatic):**
 ```csharp
-// AudioManager.Awake()
+// AudioManager.Awake(): the Audio Event Registry's events and states, if there is a registry.
+// Only without one:
 var audioEvents = Resources.LoadAll<AudioEvent>("Audio/Events");
 var audioStates = Resources.LoadAll("Audio/States", typeof(AudioState));
 ```
 
-**Key Insight:** Events and States load once at startup. Containers and clips are referenced, not duplicated.
+**Key Insight:** Events and States load once at startup. Posting by name or ID, and `SetState`, find their event or state among these; an event in a field of your script plays wherever it is. The registry is in the [Migration](#5-migration) chapter. Containers and clips are referenced, not duplicated.
 
 **Memory Footprint:**
 ```
@@ -6301,7 +6529,7 @@ Changing it doesn't make sounds jump: what Pepper measures from a point (Distanc
 **Several points, weighted: Spatial Mode = Pepper.** One AudioListener can't hear two places, so for split screen Pepper pans and attenuates 3D sounds itself. Set the Audio Manager's **Spatial Mode** to **Pepper** (in the inspector, or `AudioManager.Instance.SpatialMode = AudioSpatialMode.Pepper;` before the sounds start: a change applies to sounds started after it). Then every 3D sound plays at Spatial Blend 0 and, each frame, Pepper sets its level and pan from every point:
 
 - **Level:** for each point, the sound's attenuation there (its Attenuation asset's volume curve, else Unity's own rolloff for its Min and Max Distance) times the point's **Weight** (0–1). The loudest wins. So a sound is as loud as from the point that hears it best.
-- **Pan:** where it is, left to right, from each point, blended by how loud each point hears it, and narrowed by each point's **Pan Width** (0 = mono, centred; 1 = full stereo). It eases over about 50 ms.
+- **Pan:** where it is, left to right, from each point, blended by how loud each point hears it, and narrowed by each point's **Pan Width** (0 = mono, centered; 1 = full stereo). It eases over about 50 ms.
 - **At one point of weight 1 and width 1 it sounds exactly as Unity's 3D does** (the same rolloffs, the same constant-power pan, Spread the same way; measured on Unity 6000.0 and 6000.3). So single player can run Pepper mode too, and hear the code split screen runs.
 - **Which point a sound is measured from** (for Distance, Approach Speed, Angle, Doppler, attenuation filters, occlusion rays and the Furthest steal): the one that hears it loudest, changing only when another hears it 1 dB louder, so a car halfway between two players doesn't flip. When it changes, those values glide over about 100 ms.
 - **Max Distance:** a sound goes virtual only when it is past its Attenuation asset's Max Distance from every point.
@@ -6341,11 +6569,14 @@ In Play mode, the Audio Manager's inspector lists the points (weight, pan width,
 
 **Recommended Settings:**
 ```csharp
-maxRealVoices = 16;               // Lower limit
-maxVirtualVoices = 32;            // Lower limit
+maxRealVoices = 24;               // 16 on low-end phones
+maxVirtualVoices = 48;            // 32 on low-end phones
 voiceUpdateInterval = 0.15f;      // Slower updates
-occlusionUpdateInterval = 0.4f;   // Much slower
+occlusionUpdateInterval = 0.25f;  // 0.4 on low-end phones
+occlusionRayCount = 1;            // Blocked or clear
 ```
+
+These are Pepper's values for Android and iOS in the full version's Platform Settings (§9.6), which sets them for phones only, so your PC build keeps its own.
 
 **Clip Settings:**
 ```
@@ -6385,7 +6616,7 @@ Shows:
 
 **What to Look For:**
 ```
-High voice count → Increase instance limits
+High voice count → Lower events' Max Instances
 High audio memory → Check clip import settings
 Audio thread spikes → Reduce update frequencies
 ```
@@ -6402,7 +6633,7 @@ public class AudioDebugUI : MonoBehaviour
         int y = 10;
 
         GUI.Label(new Rect(10, y, 400, 20),
-            $"Real Voices: {stats.activeVoices}/{stats.totalVoices}");
+            $"Real Voices: {stats.activeVoices}/{stats.realVoiceBudget}");
         y += 20;
 
         GUI.Label(new Rect(10, y, 400, 20),
@@ -6417,6 +6648,118 @@ AudioHandle handle = myEvent.Post();
 handle.OnStarted += () => Debug.Log($"Started: {handle.EventName}");
 handle.OnFinished += () => Debug.Log($"Finished: {handle.EventName}");
 ```
+
+#### 9.6 Settings per Platform (full version)
+
+*Since 3.1.3.* A phone can't play as many sounds as a PC, and doesn't have the memory for full-quality clips. **Platform Settings** gives each platform you build for its own voice limits, update rates and clip settings. Pepper fills in a value for every platform, and you can change any of them, all in one table: **Edit > Project Settings > PepperSFX** (or **Window > PepperSFX > Setup > Platform Settings**).
+
+Without it, the Audio Manager's own fields apply on every platform, as in the free version.
+
+##### Making it
+
+Click **Create Platform Settings** on that page. It's saved as `Assets/Settings/Audio/Resources/PepperSFX Platform Settings.asset`, and the game finds it there by name, in every scene and every build, with nothing to wire up.
+
+- If the open scene's Audio Manager has values other than Pepper's, the page asks whether to start the Default column from them (**Use Its Values**). Then nothing changes on a platform Pepper has no values of its own for.
+- Keep its name, and keep it directly inside a Resources folder. If it's moved or renamed, the page says the game won't find it (the Audio Manager then uses its own values), and **Move It Where The Game Finds It** puts it back. If there are two, it lists them: keep one and delete the other.
+- The asset's Inspector shows the same page.
+
+##### The table
+
+A row for each setting, a column for each platform you build for, and a column for each of your profiles.
+
+- **Gray is Pepper's value. Bold, with a bar on its left, is yours.** Type over a value to make it yours. Right-click it and choose **Put Pepper's Value Back** to undo that.
+- **Click a value** and the box under the table says what the setting does and what Pepper's value is.
+- **Default** is for any platform without a column of its own. Then come the platforms: Desktop (Windows, Mac and Linux, which Unity's import settings treat as one), Android, iOS and WebGL to start. **+ Platform** adds PlayStation, Xbox or Switch. Your profiles come last.
+- **A platform's gray values** are Pepper's for that platform, or Default's where Pepper has none for it. So a gray value you change in Default reaches every platform that has no value of its own there.
+- **Right-click a column's name** to rename it, change the platform a profile is based on, put Pepper's values back (for a profile, its platform's), copy another column's values into it, or remove it.
+- **Every change is one undo step** (Ctrl+Z) and is saved at once.
+
+The settings, with Pepper's values:
+
+| Setting | What it does | Default | Desktop | Android, iOS | WebGL |
+|---|---|---|---|---|---|
+| Max Real Voices | Sounds playing through real AudioSources at once; the rest wait as virtual voices (§9.1) | 32 | 32 | 24 | 16 |
+| Max Virtual Voices | Sounds kept silently behind the real ones; with both full, a new sound makes room by ending the least important | 64 | 64 | 48 | 32 |
+| Voice Update Interval | Seconds between the passes that decide which sounds are real (§9.3) | 0.1 s | 0.1 s | 0.15 s | 0.15 s |
+| Occlusion Update Interval | Seconds between checks of whether walls block each sound | 0.2 s | 0.2 s | 0.25 s | 0.3 s |
+| Occlusion Rays | Rays per sound at each check: 1 is blocked or clear, 3 or 5 change smoothly past a wall's edge (§14) | 3 | 3 | 1 | 1 |
+| Reverb Sends Update Interval | Seconds between updates of which zone's reverb a moving sound goes to (§15) | 0.05 s | 0.05 s | 0.1 s | 0.1 s |
+| Scale Every Bus's Voice Cap | Multiplies each bus's own Max Real Voices (§6.9): 50% turns a cap of 8 into 4. A capped bus keeps at least 1; a bus with no cap stays without one; the bus asset isn't changed | 100% | 100% | 100% | 100% |
+| Sample Rate At Most | Clips above it are resampled down to it in that platform's build | Keep | Keep | 32 kHz | 32 kHz |
+| Compressed Quality At Most | The highest quality a Vorbis or MP3 clip keeps in that platform's build | Keep | Keep | 60% | 50% |
+| Decompress On Load Up To | Longer clips set to Decompress On Load are kept compressed in memory instead | Any length | Any length | 5 s | Any length |
+
+Default and Desktop are the Audio Manager's own defaults, so making the asset changes nothing on a PC. The other columns are a starting point, not measurements: profile your game on the device and change them.
+
+##### Profiles
+
+A profile is your own column, based on a platform: a Steam Deck, a low-end PC, or Low and High for an "audio quality" option. **+ Profile** asks for its name and the platform it's based on.
+
+- **Its values start as that platform's** (gray), and follow them until you type its own.
+- **Its Clips rows read "as Desktop: …"** and can't be changed: Unity builds one set of clips per platform, so a Steam Deck build (a Linux build) uses the Desktop clips.
+- Unity has no Steam Deck platform. Make a "Steam Deck" profile based on Desktop and pick it from code when the game finds it's running on a Deck.
+
+##### Which column the game uses
+
+1. The profile (or platform) it picked with `UseProfile`.
+2. In the editor: **Play in the editor as**, at the top of the page. It's kept per computer and per project (picking one in this project doesn't change Play mode in another), and unless you pick one it's the platform you build for (File > Build Profiles). It's how you hear the Steam Deck profile on a PC. The column Play mode uses is marked under its name.
+3. The platform the game runs on.
+4. Default.
+
+From code (`using AudioSystem.Platforms;`):
+
+```csharp
+// At startup: from the player's saved options, or when your Steam code says it's a Steam Deck.
+AudioPlatformSettings.UseProfile("Steam Deck");
+
+// From an options menu, while the game runs.
+AudioPlatformSettings.UseProfile(lowQuality ? "Low" : "High");
+
+// Back to the platform's own column.
+AudioPlatformSettings.UseProfile(null);
+
+string inUse = AudioPlatformSettings.ProfileInUse;   // "Steam Deck", "Android", "Default"…
+```
+
+`UseProfile` isn't kept between runs: call it at each start. Called before the Audio Manager starts, the manager builds its voices for that profile. With no such column (or no Platform Settings) it returns false and logs a warning listing the columns there are.
+
+##### Changing while the game runs
+
+`UseProfile`, and any change on the page in Play mode, applies at once. **Nothing that plays is ended:**
+
+- **A lower Max Real Voices** makes the least important sounds virtual, as when the cap is reached (§9.1). A higher one lets them back in.
+- **A higher Max Virtual Voices** adds its voices at once. A lower one ends nothing: new sounds make room the usual way, and spare voices are removed as they fall idle, keeping Steal Headroom spare.
+- **Intervals and rays** apply from their next pass.
+- **Unity's own limits** are checked again, with the same warning as at startup (§9.1).
+
+A change on the page in Play mode is saved in the asset, so it stays when Play mode ends. A profile picked with `UseProfile` isn't saved anywhere; in a build, values changed from code last until the game quits.
+
+##### The Audio Manager's Inspector
+
+With Platform Settings in the project, the Audio Manager hides the six fields it sets (Max Real Voices, Max Virtual Voices, Voice Update Interval, Occlusion Update Interval, Occlusion Ray Count, Reverb Sends Update Interval). In their place, a box shows the column in use and its values, with **Edit Platform Settings**. The fields keep their values, used again if you delete the asset. Steal Headroom and everything else stay on the Audio Manager.
+
+Without the asset, the box says the values are the same on every platform and has **Open Platform Settings**.
+
+##### Unity's own limits
+
+Unity's Max Real Voices and Max Virtual Voices (Project Settings > Audio) are one number for every platform, and Pepper can't play more than Unity allows (§9.1). If any column asks for more, the page says so, and **Raise Unity's Limits To Match** raises them: Max Real Voices to the highest column's, and Max Virtual Voices to the highest Real + Virtual with 32 to spare (for Steal Headroom and the ambient system's sources). It never lowers them. Pepper's value per platform is then the real limit, under Unity's.
+
+##### Clips
+
+The three Clips rows are written into each clip's **platform tab** in its import settings (the Android tab, say), which is what that platform's build uses. They start from the clip's Default tab (what you or the Import Manager's folder rules set) and **only ever lower** it:
+
+- **Sample Rate At Most:** a clip above it gets Override Sample Rate at that rate. Keep leaves every clip at its own rate. A clip's own rate is read from its file (WAV, AIFF, Ogg Vorbis, and MP3 for a file named `.mp3` or starting with an ID3 tag), and one it can't read (a tracker module, say) keeps its rate. A clip set to Optimize Sample Rate is left to Unity.
+- **Compressed Quality At Most:** Vorbis and MP3 clips above it are lowered to it. PCM and ADPCM clips aren't changed.
+- **Decompress On Load Up To:** a compressed clip longer than it, set to Decompress On Load, becomes Compressed In Memory: far less memory, a little CPU while it plays. PCM clips stay as they are (compressing them in memory saves nothing).
+
+**When:** a new clip gets them when it's first imported, after the folder rules. When the Import Manager gives a clip a category (or Undo Last Batch takes it back, or a folder rule's **Apply to Existing Clips** runs), the tabs Pepper wrote on that clip are made again from its new Default tab, so a Music clip streams on phones too. Other clips already in the project change only with **Apply To Clips…**. It says first what it would change, platform by platform (how many clips, with a few of them as examples, and how many it leaves alone), and changes nothing until you click Apply.
+
+**Never changed:**
+
+- **A platform tab you set yourself.** Pepper marks the tabs it writes (in the clip's `.meta`), and leaves any other alone. A tab Pepper wrote stays Pepper's: if you edit it by hand, the next Apply To Clips puts Platform Settings' value back. To keep a clip's tab as you set it, keep the clip in a folder left alone.
+- **Clips that engines cut** (a Loop Set's loops, a Grain Table's sweep, a Granular Engine's idle loop): their cuts are tied to the clip's own rate, so they're never lowered. A clip gets its tabs when it's first imported, before any engine uses it: as soon as a Loop Set, Grain Table or Granular Engine that uses it is saved, the tabs Pepper gave it go back to its Default tab (the Console says which), and Apply To Clips does the same for any left. A tab you set yourself on one stays.
+- **Folders whose clips are left alone:** add them with **+ Folder…** under Clips. The folders inside them are left alone too.
+- **Platforms whose build support isn't installed** in this Unity: Unity keeps no tab for a platform it can't build. The page names them; add the module in Unity Hub, then Apply To Clips.
 
 ---
 
@@ -6470,10 +6813,10 @@ private IEnumerator OcclusionUpdate()
 
 **Performance Cost:**
 ```
-Cost per frame = (realVoiceCount / updateInterval) raycasts
+Raycasts per second = realVoiceCount × occlusionRayCount / updateInterval
 
 Example:
-20 real voices, 0.2s interval = 100 raycasts/second = ~2 raycasts/frame @ 60fps
+20 real voices, 3 rays, 0.2s interval = 300 raycasts/second = 5 raycasts/frame @ 60fps
 ```
 
 **Optimization:**
@@ -6486,7 +6829,7 @@ Example:
 
 #### 10.2 Ducking
 
-**Automatic Volume Reduction:**
+**Triggered Volume Reduction:**
 
 **Setup on Trigger Bus (e.g., Dialogue):**
 ```csharp
@@ -6508,10 +6851,10 @@ Ducking is triggered, not detected from the bus's output; see §6.4.
 
 **Common Patterns:**
 ```
-Dialogue ducks Music: 70-80%
-Dialogue ducks SFX: 40-60%
-Important SFX ducks Music: 30-50%
-UI sounds duck nothing: 0%
+Dialogue ducks Music: -10 to -14 dB (to 20-30% of its level)
+Dialogue ducks SFX: -4 to -8 dB (to 40-60%)
+Important SFX ducks Music: -3 to -6 dB (to 50-70%)
+UI sounds duck nothing: 0 dB
 ```
 
 #### 10.3 Crossfading
@@ -6549,11 +6892,11 @@ AudioManager.Instance.CrossFade(
 Event: "TransitionMusic"
 Action:
   - Type: CrossFade
-  - From Container: Music_Combat
-  - To Container: Music_Calm
+  - Fade From Container: Music_Combat
+  - Container: Music_Calm
   - Target Bus: Music_Bus
-  - Duration: 3.0s
-  - Type: EqualPower
+  - Fade Duration: 3.0s
+  - Crossfade Type: EqualPower
 ```
 
 Set the action's **Target Bus** to route the incoming music through a bus, the same as a Play action, so it follows that bus's volume, mute and ducking. That includes the clips an auto-advancing Sequence starts later. With no Target Bus (and always when you call `AudioManager.CrossFade` directly), the incoming voices play unbussed, through the container's own Mixer Group. A 3D container plays at the position, or on the GameObject, you pass to `Post`. The incoming voices are not attached to the CrossFade event's handle: that handle finishes straight away. Stop the new music with `container.Stop()`, `StopAllSounds()`, or another CrossFade.
@@ -6602,7 +6945,7 @@ Beats are scheduled against `AudioSettings.dspTime`, not `Time.time`. Each `Upda
 
 **Hitch policy.** If `Update()` runs while one or more grid times are already overdue (frame stall, very high BPM, scene-load slowness), the scheduler fires audio **at most once per Update** — anchored to the most-recent overdue grid time — and drops earlier missed beats. This prevents voice-stacking on recovery, which used to surface as a +6 to +12 dB thump when multiple overdue voices landed on the same DSP buffer boundary. The `OnBeat` callback still fires once per missed beat up to `maxCatchUpBeatsPerFrame`, so beat-counting game logic (e.g. "every 4th beat") stays synchronized with the grid even across hitches. The grid phase is preserved across stalls: post-recovery, beats land at the original `T₀ + N × BeatInterval` rather than at `dspTime + interval`.
 
-Changing `Bpm` at runtime (inspector field, property setter, or keystroke into the BPM number field) re-anchors the next beat to `dspTime + new BeatInterval` so the new tempo is audible within one beat. Earlier authoring did not handle intermediate keystroke values (typing "120" passed through `bpm=1` which would make the scheduler appear silent until a 60-second stale tick elapsed); this is now handled automatically.
+Changing `Bpm` at runtime (inspector field, property setter, or keystroke into the BPM number field) moves the next beat to **one new interval after the last beat that played**, so the tempo changes without losing its phase. Writing `Bpm` every frame during a ramp is fine: each beat comes one interval of the BPM at that moment after the last. A jump to a much faster tempo, whose next beat has already passed, plays one beat at once rather than catching up beats the old tempo never had. Typing "120" into the field passes through `bpm=1` on the way; the 60-second wait that sets goes as soon as the value changes again. Before the first beat of a **Fire Immediately On Start**, a change doesn't move it. (Before 3.1.3 a change re-anchored the next beat to `dspTime + new BeatInterval`, so a `Bpm` written every frame during a ramp never beat.)
 
 ##### Inspector fields
 
@@ -6656,7 +6999,7 @@ Drag the `Heartbeat_Thump` event asset into the BeatScheduler's `Audio Event` (a
 
 **Quantize gameplay to beats.** Subscribe to `OnBeat` to drive visual pulses, damage ticks, flashlight flicker, etc. The event fires on the main thread so Unity API calls are safe.
 
-**Pause on gameplay pause.** Toggle the component's `enabled` or call `StopScheduling()` / `StartScheduling()`. The phase resets on restart unless you snapshot `BeatInterval` yourself.
+**Pause on gameplay pause.** Toggle the component's `enabled` or call `StopScheduling()` / `StartScheduling()`. The phase starts again on restart: there's no way to keep it.
 
 **Multiple tempos simultaneously.** Add multiple `BeatScheduler` components to a GameObject, each pointing at a different event. They run independently and don't share a phase.
 
@@ -6676,18 +7019,18 @@ Drag the `Heartbeat_Thump` event asset into the BeatScheduler's `Audio Event` (a
 4. **Sweeps:** press **Add Sweep** for each parameter to move, and set its range, its seconds and how it carries on: **Once** (stops at the end), **Repeat** (starts again from the start) or **Back And Forth**. Any number run at once, one per parameter (RPM 900 → 7000 over 4 s while load goes 0 → 1 over 3 s). Moving a slider stops only that parameter's sweep.
 5. Watch **Layers**: each sound playing, its level (dB), pitch (semitones), low-pass, whether it is real or virtual (silent, keeping its place), and for an event the bus it plays through. Keep the Inspector open beside the window: edits to curves, regions and root values are heard at once, and a curve or parameter added there gets its slider without selecting the sound again.
 
-- **An event** plays its Play actions as a post would: each through its Target Bus (the bus's volume and mute), with the event's priority and Persistent flag, after its Delay. Its Set RTPC and Set Switch actions set the audition's values. Its other actions (Stop, Pause, Resume, states, ducking, crossfades) aren't auditioned; the window says how many it skipped. Max Instances and cooldowns don't apply, and the event itself is never changed.
+- **An event** plays its Play actions as a post would: each through its Target Bus (the bus's volume and mute), or with none on the project's master bus (3.1.3), with the event's priority and Persistent flag, after its Delay. Its Set RTPC and Set Switch actions set the audition's values. Its other actions (Stop, Pause, Resume, states, ducking, crossfades) aren't auditioned; the window says how many it skipped. Max Instances and cooldowns don't apply, and the event itself is never changed.
 - **Replay a Recording** (§10.6): pick a recording and press **Replay**. Every recorded value moves at once, as the game wrote it, through each parameter's Smoothing, so a smoothing change is heard on the replay; the recorded switch values are set as the game set them. **Loop** goes round (all of it, or the range you set) and **Time** scrubs: the values where you drag to are heard at once. Moving a recorded parameter's slider takes that one parameter off the recording; **Replay** again puts it back.
 - **Distance** and **Angle** place the sound around the listener: they drive Distance, Approach Speed and Angle parameters and an Attenuation asset's filters.
 - **Heard 2D.** Outside Play mode there may be no listener for Unity to pan and fade from, so a 3D sound is heard straight, at full level; check the distance fade and panning in Play mode.
 - **Outside Play mode** a Sequence plays only its first clip, and Stop is immediate (both run on Unity coroutines, which don't advance there).
-- **Generated engines** (Granular and Additive Engines, Unity 6.3 and later, §4.7) play here too: their Rpm and Load get sliders.
+- **Generated engines** (Loop, Granular and Additive Engines, Unity 6.3 and later, §4.7) play here too: their Rpm and Load get sliders.
 - The audition runs on its own hidden Audio Manager. It stops when you enter Play mode, when scripts reload and when the window closes, and it adds nothing to your scene.
 - From code (editor tools): `AudioAudition.Begin(out whyNot)`, then `Play(container)` or `Play(audioEvent)`, `SetParameter`, `Sweep(parameter, from, to, seconds, SweepMode)`, `SetSwitch`, `Replay(recording)`, `Tick(dt)` every editor update, `GetLayers`, and `Dispose()`.
 
 #### 10.6 Live View and recording a drive (Play mode)
 
-**Window > PepperSFX > Debug > Live View** shows, while the game runs, what each Audio Emitter (each car) is doing:
+**Window > PepperSFX > Debug > Live View** shows, in Play mode, what each Audio Emitter (each car) is doing:
 
 - **Its values:** every parameter set on the emitter, as written and as heard after smoothing, with "moving" while it is still on its way; and its switch values.
 - **Its sounds:** each play posted on it, with its event and container, bus, whether it is Persistent, and whether it is real or virtual; the play's own values (set on its handle, such as each axle's slide speed); and a row per voice: its level (dB), pitch (semitones), its **region** for a layer of a Regions Blend ("1780–2510 RPM at 2300: in", "fading" or "out"), and, when virtual, **why**: over the cap, silent layer, past Max Distance, held by code (`MakeVirtual`), bus paused, emitter paused, or stopping (", fading" while it fades down).
@@ -6695,112 +7038,148 @@ Drag the `Heartbeat_Thump` event asset into the BeatScheduler's `Audio Event` (a
 
 The Voice Pool Debug window's "Why virtual" column gives the same reasons.
 
-**Recording.** Choose an emitter and press **Record**; drive; press **Stop and Save** and pick where the recording goes. It keeps what the game wrote to that emitter, every value (Bypass While ones included) and its switch values, from each frame, and only when they change. Replay it in the Audition window (§10.5) to tune a mix on a loop of a real lap. It doesn't keep values set on one sound's handle (a tyre's per-axle values) or global values. A recording still running when Play mode ends is offered for saving; one whose emitter is destroyed (a car reset or removed) stops there, and the Live View offers it for **Save** or **Discard**.
+**Recording.** Choose an emitter and press **Record**; drive; press **Stop and Save** and pick where the recording goes. It keeps what the game wrote to that emitter, every value (Bypass While ones included) and its switch values, from each frame, and only when they change. Replay it in the Audition window (§10.5) to tune a mix on a loop of a real lap. It doesn't keep values set on one sound's handle (a tire's per-axle values) or global values. One emitter is recorded at a time. A recording still running when Play mode ends is offered for saving; one whose emitter is destroyed (a car reset or removed) stops there, and the Live View offers it for **Save** or **Discard**; **Record** stays off until you choose one. Closing the Live View doesn't stop or lose a recording: open it again to stop and save it, or it's offered for saving when Play mode ends.
+
+In the full version the Audio Profiler (§10.14) records every emitter of a Play run while it is open; its **Export for the Audition…** cuts the same recording out of it afterwards, for any emitter and any stretch, with no need to choose before you drive.
 
 The **Gain dB** column (here and in the Audition window) is Pepper's gain to the AudioSource: volume, curves, bus, offsets, ducking and, in Pepper spatial mode, distance. Unity's own 3D distance fade (Spatial Mode Unity) and the mixer come after it, so it isn't what you hear; it reads -inf while a voice is parked virtual.
 
 From code: `AudioEmitterRecorder.Begin(emitter, out whyNot)` and `End()` give an `AudioParameterRecording`; `AudioManager.GetPlaysDebug(list)` and `AudioEmitter.AllEnabled` are what the Live View reads, for a game's own debug overlay.
 
-#### 10.7 Loop Analysis
+#### 10.7 Engines: Loop Analysis and the Engine Designer
 
-**Window > PepperSFX > Engines > Loop Analysis** measures engine loops (any loop, really). Select clips, or containers or a Blend playing them, press **Use Selection**, then **Analyse**:
+A car's engine is built from its loops (or sweeps), and both engine windows work on them the same way: each loop is a
+row, read once (its pitch, its loop point, its loudness), its RPM from its name, typed or measured on a **Cylinders**
+scale, and what's wrong with it said under it, with a Fix where there is one. **Loop Analysis** (free and full, §10.7.1)
+measures loops for an engine you build by hand. The **Engine Designer** (full version, §10.7.2) builds the engine and
+edits it in place: Blend trees, Loop Engines (§10.7.3), granular engines (§10.7.4), additive layers and engines made of
+several.
 
-- **Root:** the loop's fundamental, and the RPM it means for the **Cylinders** you set: a four-stroke engine fires each cylinder once every two turns, so RPM = fundamental × 120 ÷ cylinders (an inline-4 idling at 900 RPM sounds at 30 Hz, a V8 at 60 Hz). If a recording fools it by an octave, **÷2** and **×2** fix the reading. When the clip's name holds an RPM (the last number between 300 and 20000, as the Engine Builder reads it), a reading more than half an octave from it is flagged under the row: the pitch read an octave off, or a name that isn't the loop's RPM.
-- **Cylinders is a scale.** Start from the engine's count, but go by the loops: their strongest pitch isn't always the firing rate, and a library tuned to notes has a scale of its own (one tuned to notes at RPM ÷ 20 Hz reads on 6, whatever the engine). When most readings sit 2 semitones or more from the RPMs in their names, the window names the count that fits, with a **Use N** button: a V8 library read at 6 is 5 semitones high, and gets 8. Cylinders is one setting for every engine, so set it again for each library: libraries of different engines, or tuned differently, read on different counts.
-- **Loop Point:** whether the loop clicks where it goes round: the first sample against where the end was heading, compared with how much the sound moves sample to sample. "Clean", or "clicks".
-- **Level Across It:** the first 50 ms against the last 50 ms; more than 3 dB is a jump to re-cut or crossfade.
-- **Level:** RMS and peak in dBFS, and integrated loudness in LUFS (ITU-R BS.1770; a mono clip counts as one channel).
-- **Seam ▶** plays the end and the start of the loop round and round, so you hear only the seam.
+##### 10.7.1 Loop Analysis
 
-Clips must be **Decompress On Load** to be read (the right setting for loop layers anyway).
+**Window > PepperSFX > Engines > Loop Analysis** measures engine loops (any loop, really). Drag clips in, or select clips,
+or containers or a Blend playing them, and press **Use Selection**. Each is read once, one an editor update, so a long
+list opens at once and its rows fill in. Its rows are the Engine Designer's:
+
+- **▶** loops it, round and round; **Seam** plays only its end and its start (**Seam Preview** says how much), so you
+  hear the loop point; **■** stops.
+- **RPM:** from its name until it's read (the last number between 300 and 20000, as the Engine Designer reads it), then
+  measured from its fundamental on the **Cylinders** you set: a four-stroke engine fires each cylinder once every two
+  turns, so RPM = fundamental × 120 ÷ cylinders (an inline-4 idling at 900 RPM sounds at 30 Hz, a V8 at 60 Hz). Type
+  one to keep it; **Measure** measures it again, **Measure All** every loop. If a recording fools it by an octave,
+  **÷2** and **×2** fix the reading. A reading more than half an octave from the RPM in its name is flagged under the
+  row: the pitch read an octave off, or a name that isn't the loop's RPM.
+- **Level:** its loudness against the middle loop of its set (with three or more loops); a loop 3 dB or more louder or
+  quieter than the loops around it is flagged, heard as a jump in the crossfades.
+- Under each row, a line: its fundamental and clarity; its **loop point**, whether it clicks where it goes round (the
+  first sample against where the end was heading, compared with how much the sound moves sample to sample), and the
+  level across it (the first 50 ms against the last 50 ms; more than 3 dB is a jump to re-cut or crossfade); and its RMS
+  and peak in dBFS and integrated loudness in LUFS (ITU-R BS.1770; a mono clip counts as one channel).
+- **Cylinders is a scale.** Start from the engine's count, but go by the loops: their strongest pitch isn't always the
+  firing rate, and a library tuned to notes has a scale of its own (one tuned to notes at RPM ÷ 20 Hz reads on 6,
+  whatever the engine). When most readings sit 2 semitones or more from the RPMs in their names, the window names the
+  count that fits, with a **Use N** button: a V8 library read at 6 is 5 semitones high, and gets 8. Here Cylinders is
+  one setting shared with the Blend inspector's Detect Root Values, so set it again for each library (the Engine
+  Designer keeps a scale per engine). A new scale re-scales the measured loops and keeps the typed ones.
+- **Search From / To (Hz):** where the fundamental is looked for; a new range reads every loop again.
+
+Clips must be **Decompress On Load** to be read (the right setting for loop layers anyway); a row that can't be read
+says so, with **Set Decompress On Load** (its compression is kept).
 
 On a Regions Blend's Inspector, **Detect Root Values** measures each layer's clip and sets its Root Value (with Undo), then logs what it found; set **Cylinders** beside it. It writes the raw reading: the **÷2** and **×2** buttons here only change what this window shows, so if a loop reads an octave off, correct its Root Value by hand (halve or double it). The log is a warning when a reading is far from its clip's name, or when most are (it then names the cylinder count that fits).
 
-> **Loops tuned to notes?** If each loop is pitch-corrected to one note, the most exact roots come from the notes, not from a measurement: Root = the note's frequency × 120 ÷ Cylinders (× 20 at 6). A loop named 2500 tuned to B2 (123.47 Hz) has its root at 2469.4, not 2500; neighbours rooted by their names can sit tens of cents apart in a crossfade and beat.
+> **Loops tuned to notes?** If each loop is pitch-corrected to one note, the most exact roots come from the notes, not from a measurement: Root = the note's frequency × 120 ÷ Cylinders (× 20 at 6). A loop named 2500 tuned to B2 (123.47 Hz) has its root at 2469.4, not 2500; neighbors rooted by their names can sit tens of cents apart in a crossfade and beat.
 
 **Auto Layout** puts the layers in Root Value order. Sounds already playing keep the order they started with, so while a sound plays (in Play mode, or in the Audition window) it asks before re-ordering: until they are posted again, layers would play with each other's regions and pitch. Laying out regions without a new order is heard at once.
 
-#### 10.8 Engine Builder
+##### 10.7.2 The Engine Designer
 
 > **Full version only.** In the free version, build the same tree by hand as the Vehicle Engine RPM recipe describes
-> (§3); Loop Analysis (§10.7) and the Blend inspector's **Detect Root Values** are in both.
+> (§3); Loop Analysis (§10.7.1) and the Blend inspector's **Detect Root Values** are in both.
 
-**Window > PepperSFX > Engines > Engine Builder** turns a car's engine loops into the whole tree the engine recipe describes (§3, Vehicle Engine RPM):
+**Window > PepperSFX > Engines > Engine Designer** is one place for a car's engine: put a new one together from its loops and **Build** it, or open an engine you have (its event) and change it in place with **Update**. **Listen** plays the engine in the window, before it's built too.
 
-1. Select the loops and press **Use Selection**. Each row guesses its set (**OffLoad** when its name says off, decel, coast or overrun; else **OnLoad**) and its RPM (the last number between 300 and 20000 in its name: `Eng_OffLoad_2510`, `v8_on_4960rpm`). Correct them, or press **Detect** (§10.7), which uses the **Cylinders** above the rows (the same setting as Loop Analysis's: a scale, see §10.7). Changing Cylinders re-scales the rows Detect measured and keeps the ones you typed. A row more than half an octave from the RPM in its name is flagged under it; when most rows sit 2 semitones or more from their names, the window names the cylinder count that fits instead, with a **Use N** button.
-2. Pick the **RPM** and **Load** parameters, or leave them empty to have EngineRpm (0–9000 RPM, about 15 ms of smoothing) and EngineLoad01 (0–1, up 50 ms, down 150 ms) made. Pick the **Target Bus** and, if you like, an **Attenuation**.
-3. Press **Build**. It lists the clips whose import settings it changes, then makes, in the folder you chose:
+**The engine bar.** **Engine** is the engine's event: drop one in to open it, or leave it empty for a new engine. **New Engine** starts an empty one. **Duplicate For Another Car** starts a new engine set up like the open one (its RPM and Load parameters, bus, attenuation, kind, Crossfade Share, Cylinders and folder) with no loops, for the next car's. The line under it says what kind of engine it is (Blend Tree, Loop Engine, Granular, Additive, Layers) and whether it is **up to date**: an Update would change nothing. An event that isn't an engine the window knows (a Blend tree as it builds them, a Loop Engine, a Granular or Additive Engine, or a Blend of those) says why, and nothing is changed. A granular engine's sweeps and idle are edited here too (§10.7.4), and so are an additive engine's orders and each layer of a layered engine (below).
+
+**Loops.** Drag engine loops in, or select them in the Project and press **Use Selection**. Each row is one loop: its set (**OffLoad** when its name says off, decel, coast or overrun; else **OnLoad**) and its RPM (the last number between 300 and 20000 in its name: `Eng_OffLoad_2510`, `v8_on_4960rpm`), and how that RPM was found (its name, typed, measured). On each row:
+
+- **▶** loops it, round and round; **Seam** plays only its end and its start, so you hear the loop point; **■** at the top stops.
+- **Measure** sets its RPM from its pitch (§10.7.1), on this engine's **Cylinders** scale (kept with the engine, not shared; a scale, see §10.7.1). Changing Cylinders re-scales the loops you measured and keeps the ones you typed (a sweep's From and To are never re-scaled). **÷2** and **×2** fix a pitch read an octave off. **Measure All** measures every loop. A loop given another clip keeps its RPM, but it no longer counts as measured: it is found by the new clip's name when that says the same RPM, else not known, and the window says to measure it. A clip already in the engine isn't added twice; the window names it.
+- **Level** is its loudness against the middle loop of its set (with three or more loops).
+- **✕** takes it out (an opened engine asks first; Update then removes it, and its container stays in the folder).
+
+Each loop is read once when the engine opens (the rows fill in), and what's wrong is said under it: no RPM; not Decompress On Load in every platform override, with **Set Decompress On Load** (its compression is kept); a reading more than half an octave from the RPM in its name (the pitch read an octave off, or a name that isn't the loop's RPM); a loop point that clicks, or whose level jumps; a loop 3 dB or more louder or quieter than the loops around it, heard as a jump in the crossfades. When most measured loops sit 2 semitones or more from their names, the window names the Cylinders that fits instead, with a **Use N** button.
+
+**A Loop Engine's loops** also show their cut (§10.7.3) on a line under each: how many pieces, at what rate, and how evenly spaced, or **Not cut yet** or **Out of date** with **Cut Now** (Update cuts them too), or, for a loop whose cut found no repeat, why it plays nothing (cutting again won't help: listen to it, or take it out), and the cut's own warnings (the marks wander, or every other piece has no bang). **Marks** opens the loop's waveform: the whole loop on top with a tick at each piece's mark, and a close-up of six pieces under it, each mark a line that should sit on a bang. Click the top strip to look closer somewhere else. A loop not yet updated says **Cut by Update**.
+
+The engine keeps its Cylinders scale and how each RPM was found in its event's `.meta` file, so they are there when it is opened again, on another computer too.
+
+**The RPM map** (under the loops) shows where each loop plays, from 0 to the RPM parameter's Max: a row per set (On Load green, Off Load purple), each loop a band over the RPM it plays in, its slopes its crossfades with its neighbors, a white line at the RPM it was recorded at. A strip under a band marks where it is pitched far from its recording: amber past the Blend's **Tuning Warning** (5 semitones unless you changed it), red where it is held at its limit (a layer's **Follow Range**, 12 semitones; a Loop Engine's 12). Hover a band for where it plays and how far it is pitched at that RPM.
+
+- **A new engine:** the map shows how Build will lay its loops out. Nothing on it moves yet.
+- **A Blend tree:** drag a **◆** to move a crossfade. The lower loop's Region Max and the upper loop's Region Min move together, so the crossfade keeps its width, and it stops before either loop loses the stretch where it plays at full level. A drag is one undo step, and while the engine plays (in Play mode or the Audition, §10.5) it is heard at once. This is how the two sets' crossfades are staggered. **Auto Layout** lays every set out again from its loops' RPMs.
+- **A Loop Engine** lays its loops out by the same rule from its Crossfade Share, and its crossfades are dragged the same way: the loop below a crossfade keeps how far it was moved. An Update keeps it while the same two loops meet there; with a loop added between them, or their order changed, it is another crossfade, laid out by the share again, and the Update's line says so. A Loop Engine reads its loops when it starts, so Listen plays it again when you let go. **Auto Layout** puts every crossfade back where the share puts it. The map draws the loops the engine plays: a loop not cut for its clip (or that can't be read) plays nothing, so it isn't drawn, a note under the map names it, and the crossfades are dragged again once every loop plays (Update cuts them). A set with no loop cut yet is drawn as it will play once cut.
+
+**Crossfade Share**, beside the map, is how much of the gap between two loops' RPMs their crossfade covers (0.5: half the gap), for both sets. Changing it lays them out again, as one undo step (a Loop Engine takes 0.05 to 1); for a new engine it is the share Build uses. Auto Layout or a new share asks first when a set has crossfades moved by hand, and Update keeps them. The map shows the engine as its assets are: a loop's new RPM moves on it once you Update.
+
+**Listen** plays the engine outside Play mode, through the same audition as the Audition window (§10.5; one sound at a time, heard 2D, on the project's master bus):
+
+- **▶ Play** plays the opened engine as its assets are (Update to hear the changes waiting). A new engine is heard before it's built, from a copy made in memory: nothing is saved until Build. **Play** can also pick the same loops built the other way, a Loop Engine for a Blend tree or a Blend tree for a Loop Engine (Unity 6.3 and later), also in memory, with this engine's parameters and Crossfade Share, to compare the two.
+- **RPM** and **Load** set what it plays at, through the parameters' smoothing; the line under them says what is heard. On the RPM map a cursor follows the RPM heard, and outlines each loop as loud as its crossfade makes it there.
+- **Rev** sweeps the RPM from one value to another over some seconds, once or back and forth until stopped.
+- **Replay** plays a recording of a drive in the game (Live View's **Record**, §10.6) on the engine, looping or once, with a slider to scrub through it. A recording reaches the engine's parameters by name; the line under it says which of them it drives. A rev or a replay carries on when you switch what **Play** plays.
+- Each voice is listed live, with its level and its pitch from its recording. On a Blend tree each loop has **S**: hear it alone, the others muted but kept in step, and again to hear them all. A Loop Engine plays its loops as one voice, so the map's cursor is where to see which loops it plays.
+
+A loop's own ▶ stops Listen, and Listen stops it: one thing is heard at a time. In Play mode Listen is off; drive the car instead, and the RPM map's changes are heard at once.
+
+**Layered and additive engines** (Unity 6.3 and later for the generated ones). An engine made of several (a Blend whose
+layers are each an engine, the guide's recipe in §4.7) shows its **Layers**: each layer's name and kind, its **Volume**
+when it's a generated engine (a Blend tree's level is its loops'), and **Edit**, which works on that layer here (its
+loops, sweeps or orders), with **◂ Whole Engine** to come back. The RPM map shows every layer's rows, named for their
+layer, and a Blend tree's or a Loop Engine's crossfades drag there too. Listen plays the whole engine; Update makes the
+whole engine's changes, whichever layer you're on. An additive engine shows its **Orders**: **Cylinders** (the scale of
+order 1, RPM × Cylinders ÷ 120), each order with its level **Off Load** and **On Load** (**Add Order**, ✕), the
+**Noise** (off load, on load, Brightness ×) and its **Volume**. The Hz and Level columns show each order at the RPM and
+load Listen plays, or the ones chosen in it.
+
+**Add An Additive Layer** (under Update, for an engine of one kind) makes the recipe for you: an Additive Engine on the
+engine's RPM and Load parameters and its Cylinders, at Volume 0.3, 3D with the engine's attenuation, and a Blend over the
+engine and it, each at full level and not pitched, both saved beside the event, which plays the Blend from then on. The
+engine itself is left as it was; Undo puts the event back (the two new assets stay). Then shape the orders by editing
+the layer.
+
+**Update** (an opened engine) lists every change first, one line each, and makes them as one undo step: new Root Values, a loop's clip swapped, loops added (a new layer container beside the Blend), taken out or moved to the other set. Nothing is built again: a layer keeps its own settings (a volume, a curve), and a set's regions laid out by hand stay as they are (a set laid out by Auto Layout is laid out again; a loop added or moved is placed as Auto Layout would). For a Loop Engine, the set is given its loops and cut again (§10.7.3). Moving a loop to a set the engine doesn't have is refused: build a new engine with both sets. So is an Update that would leave a set with no loops, which would play nothing: keep at least one in it. A Loop Engine loop whose clip isn't Decompress On Load in every platform override is refused too, since it couldn't be cut: press **Set Decompress On Load** under it. A change that couldn't be made (a loop with no repeat to cut, a sweep that gives no grains) isn't counted: the window says which and why, and a Grain Table that plays is never replaced by an empty cut. **Undo** (Ctrl+Z) reads the engine again and keeps your edits that wait for Update: undoing a drag on the map, or the last Update, takes back only that. An edit to a loop the Undo takes out of the engine (one the last Update added) goes with it, and the window says so. The engine's event, bus, attenuation and parameters are shown under Update and changed in their Inspectors for now.
+
+**Build** (a new engine):
+
+1. Pick the **RPM** and **Load** parameters, or leave them empty to have EngineRpm (0–9000 RPM, about 15 ms of smoothing; with a loop above 9000 RPM, a motorbike's, its Max is a quarter above the highest loop, rounded up to a thousand) and EngineLoad01 (0–1, up 50 ms, down 150 ms) made. A picked RPM parameter keeps its Max: that is the engine's highest RPM, whatever RPM a loop was recorded at, so a loop above it is heard only pitched down to it (or not at all if its crossfade starts above it); the window notes such loops. Pick the **Target Bus** (empty: the engine plays on the master bus; the master itself can't be picked) and, if you like, an **Attenuation**.
+2. **Name** names the event and every asset: Build refuses a blank name, one with a character a file name can't have, one that starts or ends with a space, and a name another event already has (two events with one name make posting it by name find either). **Folder**: left as it is, it follows the first loop, in a folder of the engine's name; missing folders are made.
+3. Press **Build**. It lists the clips whose import settings it changes, then makes, in the folder:
    - one looping container per loop, with **Uses Parent Positioning** and **Uses Parent Output** (and Avoid Repeat Last 0: one clip has nothing to avoid);
-   - an **OnLoad** and an **OffLoad** Blend on RPM: Regions layout, Root Values, Auto Layout, Equal Power, Pitch Follow, Silent Layers Virtualize, Force Loop;
+   - an **OnLoad** and an **OffLoad** Blend on RPM: Regions layout, Root Values, Auto Layout, Equal Power, Pitch Follow, Silent Layers Virtualize, Force Loop, crossfading over **Crossfade Share** of each gap;
    - the engine Blend on load over the two, crossfading at constant power from 0.3 to 0.7 load, 3D, Doppler Level 0;
    - one **Persistent** event at Priority High playing it on the Target Bus;
-   - the clips set to mono and Decompress On Load (their compression is kept). A clip it folds to mono gets Unity's **Normalize** turned off, so the bands keep the levels they were recorded at; its dialog lists every change first.
+   - the clips set to mono and Decompress On Load, in the Default settings and each platform override (each keeps its compression). A clip it folds to mono gets Unity's **Normalize** turned off, so the bands keep the levels they were recorded at; its dialog lists every change first.
 
-With loops of one set only, the RPM Blend is the engine and there is no load Blend, so it sounds the same on and off the throttle; the window and its dialog say so. That suits a thin set for other cars; a player's car wants both sets. It never overwrites an asset. The two sets' crossfades fall at the same RPMs when their roots match; move one set's regions by hand to stagger them. Audition the event in §10.5.
+   Then it opens the new engine, ready to Update.
 
-**Build As: Loop Engine** (Unity 6.3 and later, since 3.1.2) builds the same loops as a Loop Engine (§4.7) instead: a **Loop Set** per set of loops, cut once the clips are set to Decompress On Load (§10.11); one **Loop Engine** on the RPM parameter and, with both sets, the Load parameter, 3D, with the window's Crossfade Share and Attenuation; and the same Persistent event. With one set, its loops are the engine's On Load set and no Load parameter is made. A loop that couldn't be cut is named in the Console; open its Loop Set to see why.
+With loops of one set only, the RPM Blend is the engine and there is no load Blend, so it sounds the same on and off the throttle; the window and its dialog say so. That suits a thin set for other cars; a player's car wants both sets. It never overwrites an asset, and a Build that fails part way deletes what it made and says why. The event gets its network id and goes into the Audio Event Registry, as the Sound Builders' events do, so it can be posted by name or id and is heard by remote players; with no registry and the event outside a `Resources/Audio/Events` folder, the window says the engine plays when posted from a reference (an `AudioEvent` field) but needs a registry to be posted by name or id. The two sets' crossfades fall at the same RPMs when their roots match; drag one set's crossfades on the RPM map to stagger them.
 
-#### 10.9 The Container Validator and the other windows
+**Build As: Loop Engine** (Unity 6.3 and later, since 3.1.2) builds the same loops as a Loop Engine (§4.7) instead: a **Loop Set** per set of loops, cut once the clips are set to Decompress On Load (§10.7.3); one **Loop Engine** on the RPM parameter and, with both sets, the Load parameter, 3D, with the window's Crossfade Share and Attenuation; and the same Persistent event. With one set, its loops are the engine's On Load set and no Load parameter is made. A loop that couldn't be cut is named in the Console; open its Loop Set to see why.
 
-**Window > PepperSFX > Authoring > Container Validator** checks every container and event in the project:
+##### 10.7.3 Loop Sets (Unity 6.3 and later)
 
-- empty entries, null entries, zero weights; a Routing container with no clip;
-- a Regions Blend where nothing plays, or the layers dip below -20 dB, somewhere in its parameter's range, and layers with no region (0–0). Silence from the bottom of the range (a skid at rest, wind at low speed) is a note, not a warning;
-- a layer that follows pitch with no Root Value; a layer pitched past the Blend's **Tuning Warning** while it is heard (Pitch Follow over the follow parameter's own range, plus pitch curves on the Blend, the layer and its container);
-- a 3D loop with Doppler Level above 0 in a Blend set to Virtualize; a stereo clip on a 3D layer; a streamed clip on a layer that goes virtual. Inside a nested Blend, a clip is judged by what it plays with (the outer Blend's 3D through Uses Parent Positioning, its Virtualize), and reported once;
-- 3D distances, or with an Attenuation asset its curve still loud at its Max Distance (the sound goes virtual there);
-- a Play action with no Target Bus (a warning when its container has no Mixer Group either: it plays straight to Unity's output); a looping event that isn't Persistent (a hint).
+> **Full version only.**
 
-**Fix** and **Auto-Fix All** are undoable. The Blend Inspector shows the same Regions and tuning findings.
+A **Loop Set** holds a Loop Engine's loops (§4.7), each a clip and the RPM it was recorded at. The Engine Designer makes
+and cuts them, and is where an engine's loops are edited (§10.7.2): their cuts, marks and crossfades. To make one by hand,
+**Create > PepperSFX > Settings > Loop Set (Unity 6.3+)**. Its inspector is short (since 3.1.3): **Open '…' In The
+Engine Designer** for each event whose engine plays the set (up to three), its loops with what each cut found, and:
 
-- **Audio Profiler:** Voice Usage is real voices against Max Real Voices (100% at the cap).
-- **Voice Pool Debug:** Pool Objects against the pool's size (Max Real + Max Virtual + Steal Headroom), which should never change during a session; the real and virtual tables scroll separately.
-- **Mixer and Profiler faders, mute and solo** are undoable and saved with the project, in Play mode too: a mix set while the game runs stays.
-- **Mixer meters** (full version) show what each bus carries: its own sounds and its child buses', at any depth, so Master reads the whole mix, as on a mixing desk. They move while sounds play on the bus: in Play mode, or while the Audition plays an event through its Target Bus. Outside those they stay empty.
-
-#### 10.10 Engine Grains (Unity 6.3 and later)
-
-**Window > PepperSFX > Engines > Engine Grains** cuts an engine sweep into a **Grain Table** for a Granular Engine (§4.7).
-
-1. Drag the sweep into **Sweep**. It must be **Decompress On Load**; if it isn't, the window offers to set it (its
-   compression is kept).
-2. Say where its RPM comes from:
-   - **Known:** type the RPM at the clip's first sample and at its last (**From → To**), and how it moves between them
-     (**Curve**): **Straight Line**, the same RPM every second, or **Even Pitch**, the same number of semitones every
-     second (the RPM multiplies by the same factor), as most synthesisers sweep. The number of periods of its pitch in
-     one engine cycle is measured against them (6 for a sweep tuned to notes at RPM ÷ 20 Hz).
-   - **From Pitch:** the RPM is measured from the sweep's pitch, RPM = pitch × 120 ÷ **Cylinders** (a scale shared with
-     Loop Analysis, §10.7), looked for between the two RPMs typed. Use it for a recording, or a sweep that follows
-     neither curve.
-3. Press **Analyse**. Each grain is one engine cycle (two turns: 120 ÷ RPM seconds); every cut is moved, by less than
-   half a period and at most 6% of a cycle, to where the waveform matches the start of the grain before it, so the
-   grains join in phase. Each is tagged with the RPM its own length means.
-
-   **The curve typed is checked against the sweep's own,** measured from a strong harmonic followed through it. A curve
-   that doesn't fit puts every cut where no cycle ends, so when they disagree (the other curve, or the RPM changing more
-   or less over the clip than typed) the window says so and offers buttons: the curve that fits, with the two ranges
-   that keep one end you typed (it can't know which end is wrong). Each is cut on trial, and the one whose cuts match
-   better comes first, marked **fits better**. Press it, or the other if you know that end is right; it analyses again.
-4. Read the **report**: the grains and the RPM range they cover, and:
-   - **No grain between A and B RPM:** the sweep jumps there; the player stretches the nearest grain across the gap.
-   - **Only N grains per 1000 RPM:** a fast sweep; a slower one gives the player more to choose from.
-   - **Holds about X RPM:** the RPM barely moves for a while (a note, not a problem): these grains are what the player
-     varies a held RPM with.
-   - **The grains are N% off the typed RPMs:** the sweep doesn't follow the curve typed. Check From, To and Curve, or
-     try From Pitch.
-   - **N% of the cuts found nothing like the cycle before within reach:** the same, seen from the cuts: the grains
-     aren't whole engine cycles, and the engine would sound rough.
-5. **One Grain At** loops the grain nearest an RPM, unchanged and with no crossfade: a click at its seam is a cut in the
-   wrong place.
-
-#### 10.11 Loop Sets (Unity 6.3 and later)
-
-A **Loop Set** holds a Loop Engine's loops (§4.7), each a clip and the RPM it was recorded at. The Engine Builder makes
-and cuts them (§10.8); to make one by hand, **Create > PepperSFX > Settings > Loop Set (Unity 6.3+)**. Its inspector:
-
-1. **Fill From RPM Blend:** drag an Engine Builder RPM Blend (an `_OnLoad` or `_OffLoad` one) in and press **Fill**:
-   each layer's clip, at its Root Value, sorted by RPM. Layers with no clip or no Root Value are skipped, and named.
-   Or press **Add Loop** and set clips and RPMs by hand. Each clip must be **Decompress On Load**; **Set Them To
+1. **Edit The Loops Here** (a foldout, open when no engine plays the set): **Fill From RPM Blend:** drag an engine's
+   RPM Blend (an `_OnLoad` or `_OffLoad` one) in and press **Fill**: each layer's clip, at its Root Value, sorted by
+   RPM. Layers with no clip or no Root Value are skipped, and named. Or press **Add Loop** and set clips and RPMs by
+   hand. Each clip must be **Decompress On Load**, in its Default settings and any platform override; **Set Them To
    Decompress On Load** fixes those that aren't (their compression is kept).
 2. **Pieces Per Repeat:** **1** suits most loops. **2** when alternate firings sound different (a V12's two banks
    can): each firing gets its own piece, so their timing follows the RPM too. Try both on the car.
@@ -6812,7 +7191,10 @@ and cuts them (§10.8); to make one by hand, **Create > PepperSFX > Settings > L
 Under each loop, a line says how many pieces it has, at what rate, the steady difference between alternate firings
 (when there is one) and how evenly the pieces are spaced, or:
 
-- **Not cut yet**, or **Out of date** (cut for another clip or Pieces Per Repeat): press Cut, or it plays nothing.
+- **Not cut yet**, or **Out of date** (cut for another clip, even one of the same length, or another Pieces Per
+  Repeat): press Cut, or it plays nothing. A loop added with **Add Loop** starts as a copy of the last one, cut
+  included; it is out of date as soon as you give it its own clip. (A Loop Set cut in 3.1.2 doesn't know which clip
+  it was cut for, only its length and rate, until it is cut again.)
 - **The marks wander:** the pieces are longer than the bangs are apart. Try 2 pieces per repeat.
 - **Every other piece has little or no bang of its own:** the pieces may be shorter than the bangs are apart, or the
   in-between bang is very weak. Try 1.
@@ -6820,9 +7202,666 @@ Under each loop, a line says how many pieces it has, at what rate, the steady di
 
 Cut again after changing a loop, its clip or Pieces Per Repeat; a Loop Engine playing the set reads it again at its
 next play.
-6. Press **Save**. The table is made beside the sweep as `<sweep>_Grains.asset`, or, when **Grain Table** names one
-   (it fills the window with that table's settings), that table is updated, with Undo. Re-analyse whenever the sweep
-   changes.
+
+##### 10.7.4 Granular engines: sweeps (Unity 6.3 and later)
+
+> **Full version only.**
+
+A Granular Engine (§4.7) plays sweeps cut into grains, one engine cycle each. It is built and edited in the **Engine
+Designer** (§10.7.2): pick **Build As: Granular** for a new one, or open a
+granular engine's event. Its sources are **sweeps**, one a set (an **On Load** climb, which it needs, and an **Off
+Load** fall if you have one), and an **idle** loop if you like (heard alone up to its RPM, then crossfading into the
+sweeps). Drag clips in: a clip whose name says idle becomes the idle loop (its RPM the number in its name, else 900);
+any other becomes a sweep, off load when its name says off, decel, coast or overrun, from the first RPM in its name to
+the last (`V8_sweep_1000_7000`), else 1000 → 7000 (or 7000 → 1000 off load). Each sweep must be **Decompress On Load**,
+in its Default settings and any platform override (**Set Decompress On Load** under it keeps its compression).
+
+Each sweep's row says where its RPM comes from:
+
+- **Typed:** the RPM at the clip's first sample and at its last (**From → To**), and how it moves between them:
+  **Straight Line**, the same RPM every second, or **Even Pitch**, the same number of semitones every second (the RPM
+  multiplies by the same factor), as most synthesizers sweep. The number of periods of its pitch in one engine cycle is
+  measured against them (6 for a sweep tuned to notes at RPM ÷ 20 Hz); when it can't be, the engine's **Cylinders** is
+  taken, and it says so.
+- **From Pitch:** the RPM is measured from the sweep's pitch, RPM = pitch × 120 ÷ **Cylinders** (this engine's scale,
+  §10.7.1), looked for between From and To. Use it for a recording, or a sweep that follows neither curve.
+
+**Analyze** cuts it with those settings, saving nothing: each grain is one engine cycle (two turns: 120 ÷ RPM
+seconds); every cut is moved, by less than half a period and at most 6% of a cycle, to where the waveform matches the
+start of the grain before it, so the grains join in phase. Each is tagged with the RPM its own length means. The line
+under the row says how many grains it gives over what RPM, and the RPM map shows a tick for each grain.
+
+**The curve typed is checked against the sweep's own,** measured from a strong harmonic followed through it. A curve
+that doesn't fit puts every cut where no cycle ends, so when they disagree (the other curve, or the RPM changing more or
+less over the clip than typed) it says so under the row, with a button for the curve that fits and the two ranges that
+keep one end you typed (it can't know which end is wrong). Each is cut on trial, and the one whose cuts match better is
+marked **fits better**. Press it, or the other if you know that end is right.
+
+What else is said under it:
+
+- **No grain between A and B RPM:** the sweep jumps there; the player stretches the nearest grain across the gap (a
+  red strip on the map).
+- **Only N grains per 1000 RPM:** a fast sweep; a slower one gives the player more to choose from.
+- **Holds about X RPM:** the RPM barely moves for a while (a note, not a problem): these grains are what the player
+  varies a held RPM with.
+- **The grains are N% off the typed RPMs:** the sweep doesn't follow the curve typed. Check From, To and the curve, or
+  try From Pitch.
+- **N% of the cuts found nothing like the cycle before within reach:** the same, seen from the cuts: the grains
+  aren't whole engine cycles, and the engine would sound rough.
+
+**Grain at … ▶** loops the grain nearest an RPM, unchanged and with no crossfade: a click at its seam is a cut in the
+wrong place. **Listen** (§10.7.2) plays the whole engine, a new one before it's built.
+
+**Build** makes a **Grain Table** per sweep, the **Granular Engine** (on the RPM parameter and, with both sweeps, the
+Load parameter; 3D; the idle; the attenuation) and the same Persistent event as the other kinds, and cuts the tables
+once the clips are imported. **Update** cuts a sweep again into its table when its settings change; a different sweep
+in a set gets a new table beside the engine, and the old one stays in the folder, never written over; a sweep taken
+out of the off-load set leaves the engine (the engine needs its on-load one); the idle and its RPM are set. Adding an
+off-load sweep to an engine without a Load parameter is refused until it has one (its Inspector).
+
+#### 10.8 The Container Validator and the other windows
+
+**Window > PepperSFX > Authoring > Container Validator** checks every container and event in the project:
+
+- empty entries, null entries, zero weights; a Routing container with no clip;
+- a Regions Blend where nothing plays, or the layers dip below -20 dB, somewhere in its parameter's range, and layers with no region (0–0). Silence from the bottom of the range (a skid at rest, wind at low speed) is a note, not a warning;
+- a layer that follows pitch with no Root Value; a layer pitched past the Blend's **Tuning Warning** while it is heard (Pitch Follow over the follow parameter's own range, plus pitch curves on the Blend, the layer and its container);
+- a 3D loop with Doppler Level above 0 in a Blend set to Virtualize; a stereo clip on a 3D layer; a streamed clip on a layer that goes virtual. Inside a nested Blend, a clip is judged by what it plays with (the outer Blend's 3D through Uses Parent Positioning, its Virtualize), and reported once;
+- 3D distances, or with an Attenuation asset its curve still loud at its Max Distance (the sound goes virtual there);
+- a Play action with no Target Bus while the project has no master bus (a warning when its container has no Mixer Group either: it plays straight to Unity's output). With a master bus it plays on that (§6.10), so it isn't reported; an action with the master bus as its Target Bus, and a bus that ducks the master (Fix empties or removes it); a looping event that isn't Persistent (a hint);
+- in the full version, modulators (§4.1): one whose range does nothing, a rate of 0 or over 20 Hz, a filter that stays open, an envelope with Release 0 and End different from Sustain, a pitch range the container's Pitch Limit cuts. The same warnings the Modulators section shows beside each one.
+
+**Fix** and **Auto-Fix All** are undoable. The Blend Inspector shows the same Regions and tuning findings.
+
+- **Audio Profiler** (full version): records each Play run while it is open and shows it on one timeline, live and after: every emitter's values, every post and what came of it, sounds and voices, buses, states and Pepper's cost (§10.14). It also watches a development build of your game live, on this computer or another.
+- **Voice Pool Debug:** Pool Objects against the pool's size (Max Real + Max Virtual + Steal Headroom), which should never change during a session; the real and virtual tables scroll separately. **Time** is where a voice is in its clip, a virtual one's too (it moves on while virtual).
+- **Mixer faders, mute and solo** are undoable and saved with the project, in Play mode too: a mix set in Play mode stays.
+- **Bus Routing** (full version): every bus as a node wired into the bus it goes into; drag wires to route them, group several into a new bus, see what uses each one (§6.11).
+- **Mixer** (full version): every bus as a mixing desk, with views, snapshots that can become states, and recent sounds that stay listed after they stop; it can also show a watched development build's buses, read-only (§10.12).
+- **Loudness Meter** (full version): the output's loudness (LUFS, LKFS) against a target, true peak, sample peak, RMS, VU, PPM and K-System, per channel and as the mono sum; a level per bus. Open as many as you like. It keeps each Play run to look through, save and report on (§10.13).
+
+#### 10.9 EQ Spectrum Visualizer
+
+> **Full version only.**
+
+**Window > PepperSFX > Debug > EQ Spectrum Visualizer** shows where a sound's energy sits across the frequencies: a
+rumble under 100 Hz, harshness at 2–5 kHz, a layer with nothing up top. Use it to see what to EQ, or to compare two
+sounds.
+
+**Choosing what it listens to.** Drag a source into **Channel A**. Tick **Enable** beside **Channel B** to draw a
+second source over it, in orange (A is blue); each has its own meter. A channel takes:
+
+- **An Audio Clip,** in Channel A: press **Play** and **Stop**. The window plays it on its own hidden source, outside
+  Play mode too: at full level, 2D, not through a bus or the Audio Mixer. Channel B has no Play button, so give it one
+  of the live sources below.
+- **An Audio Event, Audio Container or Audio Bus.** A live source: it shows while it plays, so enter Play mode and
+  trigger the sound. The window reads one voice, the first of its voices that is playing, not the sum of them. For a
+  bus, that is a voice whose Target Bus is that bus (on the master, also a sound with no Target Bus), not the buses that
+  go into it.
+- **An Audio Mixer Group.** In Play mode, the first playing AudioSource whose output is that group (not its child
+  groups).
+- **A Visualizer Source Channel** (**Create > PepperSFX > Settings > Visualizer Source Channel**): an asset that holds
+  one of the above, chosen by its **Source Type**. Keep a few to swap between quickly. Play and Stop work when it holds
+  a clip, in Channel A.
+
+Anything else is refused. A new source stops the clip the channel was playing. Until a live source plays, the graph says
+**Enter Play Mode to monitor this source**, or **No signal**; **● LIVE** shows in Play mode.
+
+**What it shows.**
+
+- **The spectrum:** 20 Hz to 20 kHz across (log scale, lines at 50, 100, 200 and 500 Hz, 1, 2, 5 and 10 kHz), -80 dB
+  to 0 dB up. The curve jumps up with the sound and falls back at the **Falloff** rate. The frequencies follow the
+  output's sample rate, also when it changes while the window is open (a new audio device).
+- **The level meter** on the right: the RMS level as a bar (shading to yellow from -20 dB, red above about -6 dB),
+  the peak as a white line that holds for 2 seconds then falls, and that peak in dB at the top ("--" when silent).
+  Marks at -6 and -18 dB.
+- Both read the AudioSource's own output, and its first channel only (the left of a stereo sound). Effects in the Audio
+  Mixer after it (an EQ or a low-pass on a mixer group, occlusion's muffling) aren't in the picture. For the whole of
+  what a bus carries, use the Mixer window's meters (§10.12) or the Loudness Meter (§10.13).
+
+**Controls.**
+
+- **Gain** (0–40 dB) lifts the curve, not the meters, to see a quiet sound's shape.
+- **Auto-normalize** lifts the curve so its loudest point sits at 0 dB; **NRM +N dB** in the corner says by how much
+  (Channel A). When the sound gets quieter it follows slowly, 8 dB a second, so the curve doesn't jump.
+- **Falloff** (5–120 dB a second, 60 to start): how fast the curve falls after a peak. Slow shows where a sound has
+  been; fast follows it closely. It is per second, so the curve falls as fast at any Refresh rate.
+- **Refresh:** how often the graph is redrawn, from 5 to 60 frames a second, remembered between sessions. **Off**
+  freezes it.
+
+#### 10.10 Sound Builder (Advanced)
+
+> **Full version only.** The free version has Sound Builder (Simple) (Quick Start, Method 1), which makes the same
+> three assets with fewer settings.
+
+**Window > PepperSFX > Authoring > Sound Builder (Advanced)**, or right-click in the Project window, **Create >
+PepperSFX > Sound Builder (Advanced)…**, makes an event, a container and a bus with every setting they have before
+they are written. Each setting is drawn with its own tooltip, range and drawer. What you edit are unsaved drafts:
+**Create** saves copies, and the drafts stay as they are, ready for the next sound. They survive a script reload and
+are thrown away when the window closes. Ctrl+Z undoes changes.
+
+Open it with clips selected in the Project window and it starts from them: one clip goes into the container and names
+the sound; several switch it to Batch Import.
+
+1. **Create:** what one press of Create makes.
+   - **Complete Setup:** an event that plays a new container, through a bus if you choose one.
+   - **Container Only**, **Event Only** (point its actions at containers you already have) or **Bus Only**.
+   - **Batch Import:** one event and one container per clip, all built from the settings below.
+2. **Container Type:** Routing, Random, Sequence, Switch, Blend, then any container type of your own. Changing it
+   keeps the settings both types have, and the clips when both hold clips.
+3. **Category** (§10.11), at the top of the window as at the top of the Inspectors, so it isn't missed: the
+   category given to the event and the container Create makes (to the container alone in Container Only). A new bus
+   has its own, **Bus Category** (just **Category** in Bus Only). Both are remembered between uses.
+4. **Names.** With **One Name For All** on, **Sound Name** names the event, the name code posts it by; the container
+   adds its type (`Footstep_RoutingContainer`) and the bus `_Bus` (`Footstep_Bus`). Turn it off to type **Event Name**,
+   **Container Name** and **Bus Name** yourself.
+5. **Container:** every setting of the type. **Add Selected Clips** adds the clips selected in the Project window
+   (not ones already in). A container type that holds clips needs at least one before Create is offered.
+6. **Bus** (not in Container Only). **Bus** chooses how the event's first action is routed:
+   - **Create a new bus:** every bus setting. Leave **Parent Bus** empty and the bus goes into the master bus (§6.10).
+     There is no **Master Bus** tick here: the master is made once, on the Audio Manager. There are no Effect Sends
+     either, as in the bus Inspector (§6.5).
+   - **Use an existing bus:** pick it in **Existing Bus**. The master bus can't be picked; leaving Target Bus empty is
+     how a sound reaches it.
+   - **No bus:** the event's Target Bus stays empty, so it plays on the master bus, through the container's own Mixer
+     Group or, with none, the master's. You can still pick a bus on the event's first action.
+
+   In Event Only the choice still applies: a new bus is made unless you pick an existing one or No bus. With no master
+   bus in the project yet, the section says so and has a **Create Master Bus** button.
+7. **Event:** every event setting, and its **Actions**. Each action shows only the fields its type uses; **Add
+   Action**, **Up**, **Down** and **Remove** edit the list. In Complete Setup and Batch Import the first action plays
+   the new container; with a bus chosen, in any mode, it plays through that bus. Those fields are grayed ("Set by
+   Sound Builder"), and that action can't be removed or moved.
+8. **Output:** **Event Folder**, **Container Folder** and **Bus Folder**, each inside Assets/ (**Browse…** picks one).
+   Missing folders are made. **Create Standard Folders** makes `Assets/Audio/Resources/Audio/Events`, `…/States`,
+   `Assets/Audio/Containers`, `Assets/Audio/Buses` and `Assets/Audio/AudioClips`, and points the three folders at them.
+9. Press **Create** (it names what it makes, "Create Event + Container + Bus"). The new event is selected (in Batch
+   Import, all of them). If something stops it, a dialog says what, and whatever was written before stays.
+
+**Will create**, under the folders, lists each asset's path as Create will write it. A name already taken in its
+folder, or by another asset of the same Create, gets a number ("Hit 1", marked **name taken, so it's numbered**), and
+the asset's own name takes the number too. The event picks its name first, so an event, a container and a bus all
+called "Hit" in one folder give the event "Hit", the container "Hit 1" and the bus "Hit 2". **new folder** marks a
+folder Create will make. The notes (the gray lines) come under it.
+
+Every section can be folded; each mode remembers which are open.
+
+**Batch Import.** A **Clips** section lists the **Clips to Import** (**Add Selected Clips**, **Clear**). Each clip
+gets its own event and container: named after the clip, or `<Name Prefix>_<clip>` with **Name From Clip** off. The
+container and event sections are templates, copied to every sound, each container holding only its own clip, so the
+type must hold clips (Routing, Random or Sequence). The Bus choices are **Create one shared bus** (named by **Shared
+Bus Name**), **Create one bus per clip** (`<sound>_Bus`), an existing bus, or none. Two clips with the same name get
+numbered assets, and the window says how many.
+
+**The registry.** Every new event gets its stable id (its network id) as it is made. With an Audio Event Registry in
+the project, it also goes into the registry, so it loads from any folder and can be posted by name or id. An event
+whose name another registered event already has is a warning: posting by name would find either. With no registry, an
+event folder outside `Resources/Audio/Events` gets a note: such an event plays wherever it is when you post it from a
+field (`myEvent.Post(...)`), and posting it by name or id needs a registry or that folder.
+
+**Addressables** (with the Addressables package installed), under the container: tick **Make Clips Addressable**, and
+on Create each clip goes into the **Group** with the **Bank Label** and an address in the **Address Style**, and the
+container points at the address instead of the clip: the Addressable Audio Authoring window's Convert, done as the
+sound is made (§16.6). The options last for the editor session. The window warns when there's no bank label (no zone
+bank will load the clips, and a clip that isn't loaded plays nothing), when the group packs its clips into one bundle
+with other banks' clips, and when the group isn't in builds.
+
+**Multiplayer** (with a netcode adapter installed: NGO, FishNet or Mirror), under the event: **Unreliable Delivery**,
+**Independent Variation (default)** and **Loop Sync Tier**, as in the event's Inspector (§17.5), with the same warnings
+for Tier 2, and a line on how far away proximity culling stops sending this sound.
+
+**What the warnings mean:**
+
+- **Solo is on for the new bus:** a draft's Solo is live. Entering Play mode with the window open silences every bus
+  that isn't soloed.
+- **No action uses the new bus:** it would be made and used by nothing.
+- **Action N has no container / Switch Group / RTPC Name / State Name / Target Bus:** that action does nothing. A
+  Trigger Ducking action whose bus has **Enable Ducking** off does nothing either; a CrossFade needs both containers.
+- **The Switch container has no entries and no default container**, or **the Blend container has no layers:** it plays
+  nothing.
+- **The new bus has no Mixer Group** (a note): it sets level (volume, mute, solo, ducking) but doesn't change where
+  voices go in the Audio Mixer.
+- Errors stop Create until fixed: an empty name or one a file can't have, a folder outside Assets/, an existing bus
+  not picked (or the master), a container with no clips, no clips to import, or a Batch Import type that holds no clips.
+
+#### 10.11 Categories (full version)
+
+> **Full version only.**
+
+*Since 3.1.3.* **Categories** sort your buses, containers and events into kinds you choose, such as Weapons, Engines or
+UI, like Unity's tags sort GameObjects. Each asset has at most one. You make the list; Pepper only offers templates to
+start from. The Mixer (§10.12) uses them: its **By Category** views show one set of sounds to mix at a time, and each
+strip carries its category's color.
+
+**The list:** **Edit > Project Settings > PepperSFX > Categories** (or **Window > PepperSFX > Setup > Categories**).
+
+- With no list yet, **Create An Empty List** or **Create From Template**: General (the Import Manager's five: UI, SFX,
+  Music, Ambience, Dialogue), Racing, Shooter or Adventure. It's saved as
+  `Assets/Settings/Audio/PepperSFX Categories.asset`.
+- **+** adds a category, ready for its name; **−** removes the selected one (it asks first when assets have it, and takes
+  it off them); drag rows to reorder. Each row has a **color**, the **name**, **Import as** (which of the Import
+  Manager's settings its clips use, for when Pepper guesses a container's category from its clips) and how many assets
+  have it.
+- **Renaming** a category renames it on every asset that has it.
+- **Add From Template** adds a template's categories that you don't have yet.
+- When assets have a category the list doesn't (after a merge, say), the page names them, with **Add Them To The List**.
+- A name can have spaces; not a comma, a tab or a line break, and not "None". Case doesn't make two names different.
+
+**Giving an asset its category:**
+
+- **Its Inspector:** the **Category** menu at the top of a bus, container or event, as a GameObject's Tag menu: None, your
+  categories, **Add Category…** (a new name, added to the list and given in one step) and **Edit Categories…**. With
+  several buses (or containers) selected, it sets them all; "—" means they differ.
+- **Many at once, of any kind:** select them in the Project window, right-click > **PepperSFX > Set Category…**, and pick
+  one.
+- **Sound Builder (Advanced):** its **Category**, at the top of the window (§10.10).
+- **Undo** (Ctrl+Z) puts back any of these, and renaming or removing a category, as one step.
+
+**A guess for an asset with none.** The Inspector shows one grayed after the menu, with **Use** to set it. An event
+takes its container's category; a Blend or Switch the most common among the containers it plays; another container its
+clips' Import Manager category, as your list names it (the category with that name, else the only one that imports as
+it); a bus the most common among the events that play on it. A guess is never set by itself.
+
+**In the Project window,** an asset with a category has a dot in its color (gray for a category the list doesn't have).
+
+**Where it's kept:** as an asset label in the asset's `.meta` file, `PepperSFX.Category.Weapons`, so nothing is added to
+the asset or to a build, and git merges it like any `.meta` change. Search the Project window with `l:Weapons`; a label
+search finds part of a label and splits on spaces, so for "Tires and Surfaces" search one word. Game code can't read a
+category: it's for the editor. The free version leaves the labels alone.
+
+From an editor script (`using AudioSystemEditor.Categories;`):
+
+```csharp
+AudioCategories.Set(myBus, "Weapons");                 // null clears it
+string category = AudioCategories.Of(myEvent);         // null for none
+string shown = AudioCategories.Effective(myEvent);     // its own, else the guess
+List<string> paths = AudioCategories.AssetsWith("Weapons");
+```
+
+#### 10.12 The Mixer (full version)
+
+**Window > PepperSFX > Mixing > Mixer** is a mixing desk for your buses, containers and events: a row of strips on each of its three tabs (Buses, Containers, Events), each with a meter and, on a bus, its fader, mute and solo. Use it while you listen: in Play mode, or outside it through the Audition (▶ on a strip, or the Audition window, §10.5). What you change on a strip is the asset's own value, so it's an Undo step and saved with the project, in Play mode too: a mix set in Play mode stays.
+
+**The meters** show what each strip carries: a bus's own sounds and its child buses', at any depth, so the master reads the whole mix; a container's or event's voices. They move while sounds play, in Play mode or through the Audition, and stay empty otherwise. They're read at the window's **Refresh** rate (top right), only on the tab on show and only for the strips on screen (a strip scrolled back into sight starts from silence), so an open Mixer costs Play mode little even with every bus showing. They sum what the voices put out, before Unity's Audio Mixer: a Mixer Group's own volume and effects aren't in them.
+
+##### Views
+
+The **View** menu at the top left of each tab picks which strips it shows:
+
+| View | Tabs | Shows |
+|---|---|---|
+| **All Buses** | Buses (its first view) | Every bus, laid out as the bus tree |
+| **Under A Bus** | Buses | That bus and every bus that goes into it, at any depth |
+| **My Buses**, **My Containers**, **My Events** | all (the first on Containers and Events) | Those you pick, with **+ Add…** and each strip's **X**. Buses pinned before 3.1.3 are here |
+| **Selected In The Project Window** | all | What's selected, following the selection |
+| **Recent Sounds** | Containers, Events | What played lately, newest first (below) |
+| **By Category** | all | Those in one or several categories (§10.11), set or guessed; **None** for those with neither. Each category in the menu turns on or off |
+
+- **The bus tree** is laid out like a desk: a group's buses come first, by name, then the group's own strip, so the master bus is last, on the right. A bracket above the strips spans each group; click it to **fold** the group to its own strip (its meter already includes the buses under it; "+3" says how many are hidden), and again to open it. Every bus view keeps this order: in a view that leaves some buses out, a bus sits under the nearest bus on show above it.
+- **Save View As…** keeps the view on show by name ("Car mix"), in the menu for the whole team. A view of the selection, or My Buses, is saved as a list of its own; changing a saved view (+ Add…, X, its categories) changes it, and Undo puts it back. **Delete Saved View** removes one.
+- Which view each tab shows, and which groups are folded, is kept on your computer.
+
+##### A bus strip
+
+From the top:
+
+- a line in the **category's color** (§10.11), paler when it's only a guess;
+- the **name**: click it to select the bus; **right-click** anywhere on the strip for more (below);
+- a small spectrum, then **S** (solo) and **M** (mute);
+- **P** while the bus, or a bus it goes into, is paused, and its **voices** against its voice cap ("5/12 voices" in Play mode, "cap 12" or "no cap" outside it; amber at the cap). In Play mode it's the cap in use: with Platform Settings scaling every bus's cap (§9.6), a bus capped at 12 at 50% reads "…/6", and its tooltip gives both. Click the voices to set the cap (Max Real Voices, §6);
+- on a bus that something can duck, a **ducking** bar: how far it's pulled down now and by which bus ("duck −6.0 Dialogue"); its tooltip lists every bus whose sounds can duck it;
+- **pk**, the loudest sample of the last two seconds, and a **clip light** that comes on when a sample reaches 0 dBFS and stays on until you click it;
+- the **fader** and the meter;
+- the **readout** (the fader's level) and, in amber, **heard**, when what the bus's sounds are heard at isn't the fader's level.
+
+**The fader** has a mixing desk's scale: most of its travel is between −24 and +6 dB, where a mix is set, with −80 at the bottom and +20 at the top. Drag the knob and it follows the mouse from where it was; click elsewhere on the track and it jumps there. Hold **Ctrl** to move it a tenth as far; the **scroll wheel** moves it 0.5 dB a notch (0.1 with Ctrl). Double-click for 0 dB. Click the readout to type a level ("-6", "+3.5", "-inf"), Enter to set it, Esc to leave it. A drag, a run of wheel notches and a typed level are one Undo step each.
+
+**Heard** has an amber mark at its level beside the fader, and its tooltip says why it differs: a state's offset, the player's volume, a parameter curve, a level set from code, ducking, the buses it goes into (each with its level), a mute up the chain, or a solo on another bus. In Play mode and while the Audition plays it's what the game hears; outside them only the faders and mutes count. The game's own master volume (`SetMasterVolume`) isn't in it: see below.
+
+**The master bus's strip is always on the right**, in every view: last in the tree, or set a little apart when the view doesn't keep it. With no master bus, a box there has **Create Master Bus** (§6.10). There is no Master slider (before 3.1.3 there was one, which set `SetMasterVolume`, a second master next to the master bus). While the game runs with its own master volume below full (a Settings page's `SetMasterVolume`), the toolbar says so in amber.
+
+**Watching a player.** The menu at the top left picks what the strips show: **This Editor** (Play mode and the Audition), or **A Player**: a development build of your game running on this computer or another, watched live through Unity's player connection, the same watch as the Audio Profiler's (§10.14; pick the player in Unity's menu beside it). Each bus strip then shows the bus as the player has it, found by its Bus Name: the fader's level, the level heard (in amber when it isn't the fader's; its tooltip doesn't list why, which the player doesn't send), mute, solo, paused, the ducking and by which bus, and its voices against its cap. A bus the player doesn't have says **Not in the player**. Nothing can be changed while watching: the faders, S and M, Mute All, Snapshots and ▶ are off. A strip has no meter then: Unity gives a player no level for a Mixer Group. The Containers and Events tabs keep this editor's strips.
+
+##### A container or event strip
+
+- **▶** and **■** where a bus has S and M. ▶ plays it: outside Play mode through the Audition (an event with its Target Bus and the master bus, as the Audition window plays it), in Play mode posted on the running Audio Manager at its primary listening point (a container there plays on no bus). ■ stops what ▶ started.
+- Under them, the bus it plays on ("on SFX", "+1" for more; the tooltip names them all): an event's Play and Cross-Fade actions' buses, a container's from the events that play it, or the bus it last played on when it's a recent sound.
+- **A container's fader** sets its Volume, at most 0 dB (a container's Volume is a gain, 0 to 1), with the same gestures as a bus's. Like the Inspector's, it takes effect on the next play: press ▶ to hear it. An event has no Volume of its own, so its fader is gray.
+
+##### Right-click a strip
+
+- **Select**, on every strip, and a **Category** menu (with Add Category… and Edit Categories…), and **Remove From This View** on a view picked by hand.
+- On a bus: **Show Under This Bus**; **Fold Its Group** or **Open Its Group**; **Show Its Events** (the events that play on it become the Project window's selection, and the Events tab shows them); **Show Its Recent Sounds**; **Show In Bus Routing** (§6.11); **Open Loudness Meter** (a meter window on the bus, §10.13); **Open Its Mixer Group** (Unity's Audio Mixer window, with the group in the Inspector); **Voice Cap…**.
+
+##### Mute and solo
+
+- **Mute All**, **Unmute All** and **Clear Solos** (the toolbar, Buses tab) reach the buses on show, not the master's strip added at the right of a view that doesn't keep it.
+- **Alt-click M** mutes every other bus on show but keeps the buses the clicked one goes into, the master too, and its child buses. **Alt-click S** solos that bus alone. A solo is a desk's: the soloed bus and its child buses are heard through their parents, every other bus is silenced (§6).
+- **Mute All Output** (top left, Play mode) is the running Audio Manager's switch: press it again to unmute. It isn't an Undo step, and Play mode ending clears it.
+- Deleting a bus, container or event removes its strip, and takes it off a view picked by hand.
+
+##### Snapshots
+
+From the **Snapshots** menu on the Buses tab:
+
+- **Save Snapshot…** keeps every bus in the project, not only those on show: its Volume, mute and solo. A name already used asks to replace it. Snapshots are shared with the team, like saved views.
+- **Recall** puts every bus back as the snapshot has it, as one Undo step. A bus made since is left as it is. A snapshot saved before 3.1.3 kept only which buses were muted ("mutes only" in the menu) and recalls only that.
+- **Save As State** makes the snapshot something the game can switch to. **New State…** saves a Set Level Audio State (§7) named as the snapshot, in the state group **Mix**, with each bus's Volume (a muted bus at −80 dB, since a state can't mute; solos aren't kept, they're for listening), and puts it in the Audio Event Registry when the project has one. Without a registry the game only finds states in a `Resources/Audio/States` folder, which is where it suggests saving (the folder is made for the dialog, and taken away again if you cancel or save elsewhere); anywhere else, it says so. Or pick an existing Set Level state: the snapshot's buses are set again in it and everything else in it stays. An Offset state is grayed out (it moves buses by its numbers instead of setting them). Then `AudioManager.SetState("Car mix")` switches the game to that mix (a Set Level state's levels stay set after it ends: §7).
+- **Delete** removes one (undoable). **Clear All Mutes** unmutes the buses on show.
+
+##### Recent sounds
+
+The Containers and Events tabs' **Recent Sounds** view lists every container or event that played lately, in Play mode or through the Audition, newest first, so short sounds don't slip by between two meter readings.
+
+- A sound stays listed after it stops: a door's half-second click is still there to look at and play again with ▶. Its strip says how long ago it played ("4 s ago", or "playing").
+- The list holds the last 30 of each, for the editor session (through entering and leaving Play mode). **Keep** on a strip keeps one in the list; **Clear** (in place of + Add…) empties it, all but the kept ones.
+- A bus's right-click **Show Its Recent Sounds** shows the Events tab's list of only those that played on that bus or a bus under it.
+- A container your own code plays with the one-voice `container.Play(position)` isn't listed; one played with the `Play` that takes a voice list, or through an event, is.
+
+##### What's kept where
+
+- **In the project** (`Assets/Settings/Audio/MixerLayout.asset`, made by the window, shared through version control): the lists picked by hand, the saved views and the snapshots.
+- **On your computer:** which view each tab shows, the folded groups, the Refresh rate.
+- **For the editor session:** the recent sounds.
+- The buses', containers' and categories' own values are on their assets, like any Inspector edit.
+
+#### 10.13 The Loudness Meter (full version)
+
+> **Full version only.**
+
+*Since 3.1.3.* **Window > PepperSFX > Mixing > Loudness Meter** measures what's heard: the whole output (everything
+the AudioListener hears, after Unity's mixer) or a bus. It reads in Play mode and outside it, so it follows the Audition
+and the Engine Designer's Listen too.
+
+**As many as you like, like inspectors.** Every use of the menu item opens another window, as a tab beside the first.
+Each has its own source, meter and settings, kept through layouts and script reloads, and its tab says what it shows
+("Output · LUFS", "Music · RMS"). Two windows on the output share one measurement, and each keeps its own Integrated and
+its own Reset.
+
+##### The meters
+
+Pick one from the second button of the toolbar:
+
+| Meter | What it reads |
+|---|---|
+| **Loudness (LUFS, LKFS)** | Momentary (the last 400 ms), Short-term (3 s) and Integrated (since Reset, gated as ITU-R BS.1770 says), each large; Loudness Range (EBU Tech 3342; marked "settling" for its first minute); the highest Momentary, Short-term and true peak; PLR (the highest true peak minus Integrated). Bars for Momentary and Short-term on EBU's +9 or +18 scale, around the target, in LUFS or in LU from the target; each channel's own momentary loudness; a graph of the last 30 s, 2 min or 10 min. LUFS and LKFS are the same number: the label follows the target |
+| **True Peak (dBTP)** | The highest level between the samples (4× oversampled, BS.1770 Annex 2), which a sample peak meter can read 3 dB low |
+| **Sample Peak (dBFS)** | The highest sample |
+| **RMS (dBFS)** | The average power over 300 ms. **AES17** in the ⋮ menu adds 3 dB, so a sine reads its peak |
+| **VU** | The classic needle: 300 ms to 99%. 0 VU at −18 dBFS (−20 or −14 in the ⋮ menu) |
+| **PPM** | Broadcast quasi-peak: **EBU** and **BBC** (Type II: a 10 ms burst reads 2 dB under, falls 24 dB in 2.8 s), **Nordic** and **DIN** (Type I: 5 ms, 20 dB in 1.7 s), each on its own scale. 0 dBu at −18 dBFS (EBU R 68), or −20 |
+| **K-System** | Bob Katz's K-20, K-14 and K-12: RMS over 600 ms (AES17), 0 at −20, −14 or −12 dBFS; yellow above 0, red above +4 |
+
+Every meter but Loudness shows a bar per channel and one for **M**. On each bar:
+
+- **a hold line** stays at the highest for 2 s, then falls 24 dB a second;
+- **the clip light** comes on when a sample reaches 0 dBFS;
+- **the Over light** (on True Peak and Loudness) comes on when the true peak passes the target's ceiling.
+
+Click a light to clear the lights. A red cap on top of a bar means it's louder than the scale shows.
+
+Under the bars, **correlation** (+1: L and R the same; 0: unrelated; −1: opposite, so they cancel in mono) and
+**balance** (L against R, in dB).
+
+**The numbers** are calibrated against the standards' own tests: EBU Tech 3341's loudness and true-peak test signals
+(±0.1 LU; +0.2/−0.4 dB) and Tech 3342's loudness range ones (±1 LU).
+
+##### Channels, and M
+
+- **The channels are the ones your output device takes.** Unity mixes the project's speaker mode down to the device, so
+  on a stereo device only L and R can be metered, even with Default Speaker Mode at 5.1; the window says so. With a
+  surround device: L, R, C, LFE, Ls, Rs (and two back channels in 7.1).
+- **LFE doesn't count toward loudness** (ITU-R BS.1770), so its bar is dimmed in the loudness view. The surround channels
+  count 1.5 dB more, as the standard says.
+- **M is the mono sum:** what one speaker plays (a phone, a TV set to mono). (L + R) / 2, so when L and R are the same, M
+  reads the same as either; when they're opposite (a wide stereo effect, some reverbs), they cancel and M drops. With
+  surround, the channels are first mixed down to stereo as ITU-R BS.775 does.
+
+##### Targets
+
+On Loudness and True Peak, the third button picks the target: its loudness and tolerance draw a green band on the
+bars and the graph, and its true-peak ceiling sets the Over lights. Hover it for where its numbers come from.
+
+| Target | Integrated | Tolerance | True peak at most |
+|---|---|---|---|
+| EBU R 128 | −23 LUFS | ±1 LU where the target can't be met in practice (live) | −1 dBTP |
+| Game, console (IESD) | −24 LUFS | ±2 LU | −1 dBTP |
+| Game, mobile and handheld (IESD) | −16 LUFS | ±2 LU; a loudness range of 10 to 15 LU (outside it, amber) | −1 dBTP |
+| TV programme exchange (ITU-R BS.1864) | −24 LKFS | ±2 | −1 dBTP |
+| Streaming (Spotify) | −14 LUFS | none given | −1 dBTP |
+| Custom | yours | yours | yours |
+
+The game numbers are the Game Audio Network Guild's IESD recommendation, agreed with the console makers. Measure a
+long stretch of real play: Integrated is the whole time since **Reset**.
+
+##### Metering a bus
+
+- **The first button** picks what to meter: Output, or any bus, from a list with a search box, laid out as the bus tree.
+- **Right-click a bus** in the Mixer (§10.12) or in Bus Routing (§6.11) and choose **Open Loudness Meter**.
+- **Follow Selection** in the ⋮ menu: the window meters whichever bus you select in the Project window, like an unlocked
+  Inspector.
+
+**Every meter on a bus** needs the **PepperSFX Meter**, an effect on the bus's Mixer Group that reads every sample and
+passes the sound through unchanged. On a bus with a Mixer Group, click **Add the PepperSFX Meter…** under the toolbar:
+
+- It goes **last** on the group, so it reads what the group sends on, after its fader and effects.
+- The sound through the group **cuts out for a moment** as it goes on. Add it outside Play mode: added during Play mode,
+  it doesn't run until the next Play run, and the window says so.
+- It **stays in the mixer**, so it shows in Unity's Audio Mixer window and in version control.
+- **Player builds leave it out.** Before a build, Pepper keeps a copy of each mixer that has it (in the project's
+  `Library` folder) and takes it off; after the build, it puts the copy back, so the `.mixer` file is unchanged. The
+  build log says so in two lines. If a build stops Unity, the mixers are put back the next time the editor opens. A
+  mixer you change in between is left as you changed it, and the log says where its copy is. A mixer version control
+  won't check out keeps the meter in that build, with a warning. A copy that can't be written back yet (another program
+  has the file open) is tried again after the next build or when the editor next opens. AssetBundles or
+  Addressables content built on their own (not by a player build) keep it: a player plays such a group as if it
+  weren't there, and logs one error for it.
+- **Take it off** from the ⋮ menu (**Take the PepperSFX Meter Off**). The `.mixer` file is then as it was before it went
+  on.
+- It runs in the **Windows editor** only (64-bit). On a Mac or Linux, a bus shows its level (RMS), as below.
+
+Each PepperSFX Meter has a **Meter Id** of its own (0 to 63), the same in every snapshot of its mixer; Pepper picks it.
+A copied mixer copies its Meter Ids too: the window then says two groups share one and offers **Give It Its Own Meter
+Id**. Leave the Meter Id alone in the Audio Mixer window.
+
+With the PepperSFX Meter, a bus has every meter the output has, with the same numbers. While nothing plays through its
+mixer, Unity puts the mixer to sleep, and the window reads silence.
+
+**Without it**, the window shows a bus's **level (RMS) per channel**. Where the level comes from, as the window says
+above the bars:
+
+- **A bus with its own Mixer Group:** Unity's own meter for that group, the one its Audio Mixer window draws, after the
+  group's fader. It reads outside Play mode too. When nothing has played through the mixer for a moment, Unity puts it
+  to sleep and the window says so.
+- **A bus with no Mixer Group:** an estimate from its sounds and its child buses', before Unity's mixer (so a group's
+  volume and effects aren't in it), labelled "estimate". Give the bus a Mixer Group for Unity's meter.
+
+Either way:
+
+- **Buses sharing a Mixer Group** are read together, and the window names them.
+- **The master bus** is its Mixer Group. **Output** is everything heard: every mixer, sounds outside PepperSFX and the
+  listener's own filters.
+
+##### Sessions: a Play run kept
+
+While the game runs in Play mode, everything a meter window watches is recorded, from when a window first watches it
+until Play mode stops. A red **● 1:23** in the toolbar shows it; closing the window doesn't stop it. To record the
+output in every Play run, even with no meter open, turn on **Record Every Play Run** in the ⋮ menu (off by default,
+kept per project).
+
+When Play mode stops, the run is kept: switch the window from **Live** to **Session**, at the left of its toolbar. It
+stays through script reloads and editor restarts until the next Play run that records something replaces it, and
+**not saved** in the toolbar says so. The first button picks the session: one per source the run recorded, then every
+saved one.
+
+- **The graph:** the whole session in the window's meter. The wheel zooms around the pointer (down to 5 s), dragging
+  scrolls, **Fit** shows all of it. Loudness draws Momentary and Short-term with the target's band and Integrated. A
+  session keeps the peaks and the loudness, not the VU needle or a PPM's ballistics: on those meters it draws the RMS
+  (AES17) and the sample peak, and says so.
+- **The markers** above the graph: overs (true peak above the target's ceiling), clips (a sample at full scale), too
+  loud (Short-term above the target's tolerance) and silence (a second or more under −70 dBFS).
+- **Click the graph** for the values there and what Pepper was playing, loudest first, by the level Pepper gave each
+  sound (its voices' gain, not what it added to the meter). Click an event or a container to find it in the Project
+  window.
+- **The summary** beside it: Integrated against the target (within it, or how far off), the loudness range, the
+  highest Momentary, Short-term and true peak (click one to go there), PLR, the time above the target, the overs, clips
+  and silences, each channel's highest peaks, the **mono difference** (0 when L and R sum cleanly, below when they
+  cancel in mono), the lowest correlation, and **the five loudest moments** with what was playing then.
+- **Another target** from the toolbar judges the same session again.
+
+A bus with the PepperSFX Meter keeps everything the output's session does. Any other bus's session keeps its level
+(RMS) per channel, as the window shows it live.
+
+**Save, report, export:**
+
+- **Save…** keeps the session as a **Meter Session** asset in your project. Double-click it, or use its Inspector's
+  button, to open it in a meter window. Save is off while the session is still being recorded.
+- **Copy Report** puts a short text report on the clipboard, for a QA or delivery check: the target, Integrated and the
+  highest true peak (each PASS or FAIL), the range, PLR, the overs, and the five loudest moments with what was playing.
+  A target with no tolerance (Spotify's) gets how far off instead of PASS or FAIL.
+- **CSV…** writes the session as a table, a row per 100 ms: Momentary, Short-term, true peak, each channel's sample
+  peak and RMS, correlation and the loudest sound. Decimals use dots.
+
+##### The ⋮ menu
+
+**New Meter Window**; **Reset** (Integrated, Loudness Range, the highest values, the hold lines and the lights);
+**Follow Selection**; **Show** (the channels, M, correlation and balance, the graph); **Loudness Scale** (absolute or
+relative to the target; EBU +9 or +18); **Graph Span**; **Hold Lines**; **VU Reference**; **PPM Alignment**; **RMS:
+AES17**; **Record Every Play Run (Even With No Meter Open)**; **Session** (Save…, Copy Report, Export CSV…).
+
+##### How it listens
+
+- **The output** is read by a hidden component on the AudioListener's GameObject, last among its filters so it hears
+  what they do. It's there only while a window meters the output, it's never saved in the scene, and it doesn't mark the
+  scene changed.
+- **With no AudioListener enabled** nothing is heard at all, and the window says so. It never adds a listener of its
+  own, which would make heard what wasn't. With several enabled, any of them carries the whole mix.
+- **A bus with the PepperSFX Meter** is measured by the effect itself, in Unity's mixer, and read by the window from
+  there. **A bus without it** is read about 30 times a second from Unity's meter for its group, or estimated from its
+  sounds.
+- **Cost:** under 1% of a CPU core in stereo with every meter on, about 3% in 7.1. The PepperSFX Meter takes about a
+  third of a percent per stereo bus with every meter on. Once a window has read it, it keeps measuring until the editor
+  closes, but without true peak and the PPMs (most of the cost) while nothing shows them. True peak and the PPMs are
+  worked out only while a window shows them, and true peak all through a recorded Play run. A session takes about 4 MB
+  of memory an hour in stereo; recording stops at 10 hours.
+
+---
+
+#### 10.14 The Audio Profiler: recording a session (full version)
+
+> **Full version only.**
+
+*Since 3.1.3.* **Window > PepperSFX > Debug > Audio Profiler** records everything Pepper does in a Play session and
+lets you look through it, live or afterwards: every Audio Emitter's values, every event posted and what came of it,
+every sound and voice, buses, global values, switches and states, and Pepper's own cost each frame. It answers the
+questions a sound designer asks most: why didn't that sound play, why did it stop, what was the engine's RPM when it
+clicked.
+
+**Recording.** While the window is open, each Play run is recorded from the moment there's an Audio Manager, and
+shown live. When Play mode ends, the run stays in the window (and in the project's Library folder, until the next run
+that records replaces it), so you can look through it after. To record every Play run whether the window is open or
+not, tick **Record Every Play Run** in the window's ⋮ menu. With 30 emitters and 90 voices recording takes about
+0.03 ms a frame and 3.5 MB a minute; with nothing recording it costs nothing. **Save…** keeps a run as an asset
+(double-click it to open it again); **Open…** opens a saved capture or a capture file.
+
+**The timeline** shows the run:
+- voices: real ones in green, virtual ones in blue above them, and a line at Max Real Voices;
+- Pepper's step: how long its work took each frame, in milliseconds (the mean and the most); and, in blue,
+  Unity's audio thread (mixing and effects) per frame, where Unity lets it be read: in the editor and in development
+  builds. The line under the timeline gives both, and Unity's audio update on the main thread;
+- each post as a tick: green when it played, yellow when it waits for a Delay, red when it was refused or nothing
+  played; and your markers, with their text;
+- any value you pick: the ○ beside a value in the tabs puts its curve on the timeline.
+
+Click or drag on it to look at a moment. The mouse wheel zooms, a right or middle drag pans, a double-click (or
+**Show All**) shows the whole run. While the game runs the view follows now; clicking stops that, and **Back to Live**
+follows again.
+
+**The tabs** show the moment under the cursor:
+- **Emitters**: each Audio Emitter's values, as your code wrote them and as its sounds hear them (after smoothing), its
+  switches, and its sounds, each with its voices (level, pitch, real or virtual and why, region, where it's heard from).
+- **Voices**: every voice, sorted as you choose.
+- **Buses**: each bus's Volume, the level its sounds get (with its parents, mute, solo, ducking and states), how much
+  it's ducked and by which bus, mute, solo and pause, and its real voices against its cap.
+- **Values and States**: the global values (written and heard), global switches, and each state group's state. While
+  the game runs (in this editor's Play mode, or a player you watch) and the view follows now, the sliders and fields
+  set them in the game; **Kill All** in the toolbar stops every sound.
+- **Log**: every post and what came of it on one line ("Horn on Car B: refused: Cooldown"), each Play action that
+  started nothing and why (no room, no voice came out, a paused bus that drops one-shots), sounds starting, being
+  stopped and why (code, an event's Stop action, Max Instances, a steal, the emitter switched off, Stop All Sounds), and
+  ending, your markers, and emitters switched on and off. Show only the problems, search it, keep to one emitter, and
+  click a line to go to its moment.
+
+Click a name in a tab to select its asset; an emitter's name selects its GameObject, in Play mode.
+
+**Exports.**
+- **Export for the Audition…** beside an emitter's name in the Emitters tab saves its values and switches as a
+  recording, over the stretch the timeline shows or the whole run: the same recording the Live View's **Record** makes
+  of one emitter (§10.6), for any emitter of the session, cut from it afterwards. Zoom the timeline to a lap, export it,
+  and replay it in the Audition to tune the mix on a real drive. Its times start at 0 at the stretch's start, with what
+  the emitter had there.
+- **Export CSV…** in the Log tab saves the lines it shows (its filters applied) as a table: the time in seconds, the
+  kind of line, the post and the sound it is about, the event, the emitter and the line itself. Decimals use dots
+  whatever your computer's language.
+
+**From a build.** A build can record its session to a file, which **Open…** in the Profiler then shows like any
+run, on the same timeline and tabs. This is how to see what Pepper does on another computer, a Steam Deck or a phone:
+- Start a **development build** with `-pepperCapture` on its command line and it records from the first frame with
+  an Audio Manager until it quits, with no code of yours. The file goes to the game's
+  `Application.persistentDataPath`, in `PepperSFX/Captures/`, named after the date and time; or give a file after the
+  flag: `MyGame.exe -pepperCapture "D:/runs/lap.pepcap"`. A release build ignores the flag.
+- Or from your code, in any build:
+
+  ```csharp
+  using AudioSystem.Capture;
+
+  if (AudioCapture.RecordToFile(out string path, out string whyNot)) Debug.Log("Recording to " + path);
+  // ... later, or nothing: the file is closed when the game quits
+  AudioCapture.StopRecordingToFile();
+  ```
+
+The file is written as the game runs (on a thread of its own, so a slow disk never holds up a frame), so a crash keeps
+what came before it, and the Profiler can open the file while the game still runs. In the editor, a file started while
+the Profiler records joins that recording; stopping it leaves the Profiler's going.
+
+**Watching a build, live.** The Profiler can also watch a development build while it runs, on this computer or another
+on your network: Pepper sends what it records through the connection Unity's own Profiler uses, so it reaches what that
+reaches (a computer on the network, a Steam Deck by its IP address, a phone over USB or Wi-Fi).
+1. Build the game with **Development Build** ticked, and start it.
+2. In the Profiler, pick **A Player** in the menu at the top left, then the player in the menu beside it. That second
+   menu is Unity's own, shared with its Profiler and Console: picking a player there picks it for them too.
+3. The run shows live, as a Play run does, from the next full picture (within 5 seconds). A small scene sends about
+   3 KB a second; the busiest measured, 60 KB.
+
+There's nothing to add to your scenes: a development build made with the full version listens for the editor from its
+start and records nothing until the editor asks, so it costs nothing until then. On a device, the timeline's blue line
+is what matters most: Unity's audio thread, what mixing and effects cost there, beside Pepper's own step.
+
+When you pick another source, or the player quits, the watch stops. The run stays in the window (and in the project's
+Library, as the last watched run) and **Save…** keeps it. A script reload keeps the run watched so far the same way, and
+the window then watches again from the player's next full picture. A watched recording stops at the size limit (256 MB,
+over an hour of a busy game), and so does the watch: pick another source, then **A Player** again, to watch from then
+on. A line under the toolbar says what's going on: no player
+connected, the player has no Audio Manager yet, it hasn't answered (only a development build made with Pepper's full
+version can be watched), nothing has come for a while, or stretches went missing because the connection was slower
+than the game (it goes on from the next full picture). A release build can't be watched, and Unity connects to one
+player at a time. Kill All, the value sliders and the switch fields work on the player while the view follows it, as
+they do in Play mode: the player does it, and what came of it shows in what it sends back. An emitter's name doesn't
+select anything here: its GameObject is in the player. The Mixer can watch the same player, its buses read-only (§10.12).
+
+**Markers.** Mark a moment from your code to find it later on the timeline and in the log:
+
+```csharp
+AudioSystem.Capture.AudioCapture.Mark("Lap 2");
+```
+
+Nothing happens while nothing records.
+
+**What it doesn't keep.** Heard values, positions, voices and buses are looked at 20 times a second, so a voice that
+lasted less than 50 ms may not show in the tabs; its sound's start and end are still in the log. Values and switches
+your code sets are kept every frame. Pepper's own warnings stay in the Console, not the log. A recording ends if its
+Audio Manager is destroyed (a scene that brings its own, with Persist Across Scenes off). The rest is in
+`BETA_KNOWN_ISSUES.md`.
 
 ---
 
@@ -6918,6 +7957,7 @@ Master (-3 dB)
 ```
 
 **Guidelines:**
+- **One master bus** - Make it with the Audio Manager's Create Master Bus; a bus with no Parent Bus goes into it (§6.10). The Bus Routing window (full version, §6.11) shows the whole tree
 - **3-4 levels max** - Don't over-complicate
 - **Leave headroom** - Master at -3 to -6 dB
 - **Group by function** - Not by asset type
@@ -6947,8 +7987,8 @@ Moderate:
   Use for: Weapons, impacts
 
 Dramatic:
-  Volume: ±5-6 dB
-  Pitch: ±200-400 cents
+  Volume: ±4-6 dB
+  Pitch: ±200-300 cents
   Use for: Explosions, special effects
 ```
 
@@ -7085,34 +8125,34 @@ Always leave -3 to -6 dB on Master
 ❌ **Ignore variation**
 ```
 Single clip footsteps → machine gun effect
-Always use RandomContainer with 4+ clips
+Always use RandomContainer with 4+ clips (6-8 for footsteps)
 ```
 
 **DO:**
 
 ✅ **Use cooldowns**
-```csharp
+```
 Event cooldown prevents spam automatically
 ```
 
 ✅ **Add variations**
-```csharp
+```
 6-8 clips + randomization = natural sound
 ```
 
 ✅ **Profile voice count**
-```csharp
+```
 Monitor regularly, adjust maxInstances
 ```
 
 ✅ **Organize assets**
-```csharp
+```
 Consistent folder structure
 Clear naming conventions
 ```
 
 ✅ **Leave headroom**
-```csharp
+```
 Master: -3 to -6 dB
 Prevents clipping
 ```
@@ -7133,10 +8173,12 @@ Prevents clipping
 // Add AudioManager to scene if missing
 ```
 
-2. **Event in Resources folder?**
+2. **Posting by name or ID? Then the event must be found.**
 ```
-Events MUST be in: Assets/Audio/Resources/Audio/Events/
-Check exact path, case-sensitive
+Posting from a field (myEvent.Post()) works wherever the event is.
+By name or ID, with an Audio Event Registry: the event must be in the registry.
+By name or ID, with no registry: it must be in a Resources/Audio/Events folder
+(exact path, case-sensitive).
 ```
 
 3. **Container has clips?**
@@ -7152,11 +8194,12 @@ Check bus hierarchy
 Each bus in chain should be > -80 dB
 ```
 
-5. **Max instances reached?**
+5. **Cut off by Max Instances?**
 ```
-Check event.MaxInstances
-Check VoiceStealBehavior
-Increase maxInstances or add stealing
+At the limit a new post always plays and ends one of the event's older plays
+(Steal Behavior picks which), so a sound that stops early may have been ended
+by a newer post of the same event.
+Check event.MaxInstances (0 = no limit) and raise it if so.
 ```
 
 6. **Cooldown active?**
@@ -7222,22 +8265,25 @@ Check it's not disabled
 ```
 Unity pans from its AudioListener; Pepper's distance-based features use the listening point (§9.3). If they're on different objects, register the point to follow the listener's transform, or call `AudioManager.Instance.DriveUnityListener(listener)`. In Play mode the Audio Manager's inspector shows the point in use.
 
-3. **Spatial Blend = 1?**
+3. **Spatial Blend right for the Spatial Mode?**
 ```
-AudioManager sets this automatically
-But check if overridden somehow
+The container sets it on every 3D play:
+1 with Spatial Mode = Unity (Unity pans and fades the sound)
+0 with Spatial Mode = Pepper (Pepper pans and fades it itself, §9.3)
+Check nothing else overrides it
 ```
 
 4. **Min/Max Distance set correctly?**
 ```
 minDistance: Full volume distance (e.g., 1)
-maxDistance: Zero volume distance (e.g., 50)
+maxDistance: Where the fade ends (e.g., 50). Silent there with Linear rolloff;
+with Logarithmic rolloff still faintly heard, and no quieter beyond it
 Check values aren't reversed or extreme
 ```
 
 5. **Playing at correct position?**
 ```
-event.Post(gameObject, transform.position)
+myEvent.Post(gameObject, transform.position)
 Verify position is in world space
 Verify not at (0,0,0) always
 ```
@@ -7313,10 +8359,11 @@ It doesn't check is3D, but a 2D voice's position rarely means anything
 Check container is3D = true
 ```
 
-4. **AudioListener exists?**
+4. **Listening point where you think?**
 ```
-Occlusion raycasts from listener position
-Check listener component active
+Occlusion raycasts from the listening point (§9.3),
+or from the scene's AudioListener when no point is registered
+Check it's where the player hears from, and active
 ```
 
 5. **Update interval too slow?**
@@ -7429,6 +8476,8 @@ Solution:
   - Lower clip quality
 ```
 
+In the full version, make these changes for one platform only in Platform Settings (§9.6). With Platform Settings in the project, the Audio Manager's voice limit and update rate fields are hidden: they're set there.
+
 #### 12.8 Multi-Position Sync Issues
 
 **Symptoms:** Multiple emitters playing out of sync, phasing.
@@ -7443,13 +8492,17 @@ SingleEmitter plays one voice at the nearest emitter.
 For sample-locked playback at every position, post with a Vector3[] or Transform[] array instead.
 ```
 
-2. **Using PostMultiPosition()?**
+2. **Posting the positions as an array?**
 ```csharp
-// CORRECT
-event.PostMultiPosition(emitterParent);
+// CORRECT: sample-locked at every active emitter
+myEvent.PostMultiPosition(emitterParent.GetActiveTransforms());
+
+// NOT SYNCED: follows the parent's Multi Position Type
+// (SingleEmitter: one voice at the nearest; Decorrelated: out of step on purpose)
+myEvent.PostMultiPosition(emitterParent);
 
 // WRONG
-event.Post();  // Normal mode, no sync
+myEvent.Post();  // One position, no sync
 ```
 
 3. **All emitters active?**
@@ -7458,17 +8511,17 @@ Check emitterChild.IsActive
 Verify parent.ActiveEmitterCount > 0
 ```
 
-4. **DSP buffering adequate?**
+4. **Scheduled together?**
 ```
-Default 0.1s latency usually fine
-If still issues, increase buffer
+The voices are scheduled to start together 0.1s after the post.
+That lead is fixed: there's no buffer setting to raise.
 ```
 
 ---
 
 ### 13. Ambient Propagation Subsystem
 
-**New in v2.3.0.** An optional, additive subsystem that ships in the same package as the rest of the SFX_System. It is designed specifically for **long-running ambient beds** (rain, wind, crowd murmur, machinery, rivers) that must route through world geometry in a physically plausible way — leaking *from* the window when the listener is in another room, muffling behind closed doors, swelling as openings widen.
+An optional, additive subsystem that ships in the same package as the rest of the SFX_System. It is designed specifically for **long-running ambient beds** (rain, wind, crowd murmur, machinery, rivers) that must route through world geometry in a physically plausible way — leaking *from* the window when the listener is in another room, muffling behind closed doors, swelling as openings widen.
 
 Propagation is **not** a replacement for the SFX event pipeline. It lives next to it, sharing the same `AudioManager`, the same mixer group structure, and the same `AudioListener`. SFX events continue to handle discrete sounds (footsteps, weapons, UI). Propagation handles the persistent acoustic background.
 
@@ -7539,7 +8592,7 @@ Every `1 / solveRateHz` seconds (default 15 Hz, ≈ 67 ms), or immediately on an
    - Same portal as before → in-place retarget (smooth glide)
    - Different portal → move the current emitter to the fading slot, acquire a fresh one, crossfade
 
-6. **Per-frame smoothing** (`AmbientEmitter.Tick`) — runs every frame regardless of solve rate. Smooths volume linearly, cutoff in log-frequency space, position in world space. Framerate-independent via `1 - exp(-smoothSpeed * dt)`.
+6. **Per-frame smoothing** (`AmbientEmitter.Tick`) — runs every frame regardless of solve rate. Smooths volume linearly and cutoff in log-frequency space, framerate-independent via `1 - exp(-smoothSpeed * dt)`. The position isn't smoothed: it's set straight to where the solver puts it, which already moves continuously and blends across portals, so smoothing it again would make the sound trail behind.
 
 **Dirty triggers that force an out-of-schedule solve:**
 - Zone or portal registered / unregistered
@@ -7597,7 +8650,7 @@ Portals handle the "smooth doorway crossing" case via the blend region described
 The runtime uses this membership to fade three things across the zone surface so designers don't hear a flip at the boundary:
 
 - **Reverb-send level** (source-side) — a voice entering the zone tapers its contribution to the zone's reverb bus from 0 to full as it crosses the fade band.
-- **Listener-side reverb profile** — when the listener crosses into a zone, the bus's `Room` parameter lerps from silent toward the zone's authored value across the band. Portal blend regions are unaffected; that path already has its own continuous crossfade.
+- **The ambient system's reverb** — when the listener crosses into a zone, the reverb on the ambient system's own sources eases from off toward the zone's character across the band. Portal blend regions are unaffected; that path already has its own continuous crossfade. The SFX reverb buses aren't touched: each keeps its own character wherever the listener is (§15.10).
 - **`AudioZone.BaseVolumeDb` contribution** — a zone with non-zero baseline attenuation applies that baseline scaled by source membership, so AmbientSources crossing the surface ease in/out rather than stepping.
 
 `entryFadeMeters = 0` (the default) preserves the original hard boundary — useful for tight rooms where you want instantaneous switching, or for any zone whose acoustic identity is binary by design. For non-rectangular zones built from multiple overlapping BoxColliders, set the fade smaller than the overlap depth to avoid dips at internal junctions.
@@ -7608,7 +8661,7 @@ Propagation emitters are **persistent looping voices**, not short-fire SFX. That
 
 **1. They bypass the SFX voice pool by design.** `AudioManager.OcclusionPerf` iterates only the pool-owned `realVoices` list and applies raycast-based occlusion + low-pass filtering. If propagation emitters were registered with that pool, they'd receive **two** filters stacked — propagation's portal-based low-pass *plus* occlusion's raycast low-pass — sounding far too dull. By owning their own `AudioSource`, propagation emitters sidestep this without any change to the SFX path.
 
-**2. The Ambience mixer group still applies.** The emitters route `AudioSource.outputAudioMixerGroup = ambienceMixerGroup`, so bus ducking, master volume, scene-unload mixer fades, and effect sends all still function. They're decoupled from the voice pool, not from the mix bus.
+**2. The Ambience mixer group still applies.** The emitters route `AudioSource.outputAudioMixerGroup = ambienceMixerGroup`, so that Unity Audio Mixer group's own volume, snapshots, effects and sends, and scene-unload mixer fades, still apply. Pepper's own bus volume, ducking, player volume and master volume (`SetMasterVolume`) don't reach them: those are applied to pool voices. To put beds on a settings slider, drive the mixer group's exposed volume.
 
 **Pool lifecycle per source:**
 
@@ -7635,12 +8688,12 @@ k = 1 - exp(-smoothSpeed * dt)
 current = lerp(current, target, k)
 ```
 
-This is framerate-independent (doesn't drift at 30 FPS vs 120 FPS) and gives exponential approach with a time constant of `1 / smoothSpeed`. Default `smoothSpeed = 4` → ~250 ms to reach ~98% of a target. Values in the 3–5 range cover most use cases; higher values feel snappier but expose solve-tick boundaries.
+This is framerate-independent (doesn't drift at 30 FPS vs 120 FPS) and gives exponential approach with a time constant of `1 / smoothSpeed`. Default `smoothSpeed = 4` → a 250 ms time constant: ~63% of the way to a target in 250 ms, ~98% in about 1 s. Values in the 3–5 range cover most use cases; higher values feel snappier but expose solve-tick boundaries.
 
 **Pop-prevention rules**:
 - Never start at full volume. First-frame rise is clamped to `dt / MinFadeSeconds` (50 ms).
 - Never stop at non-zero volume. `Tick` only calls `Stop()` when both current and target are below the silence threshold AND `fadingOutForRelease` is true.
-- Retargeting to an audible value clears the release flag, cancelling any in-progress fade-out.
+- Retargeting to an audible value clears the release flag, canceling any in-progress fade-out.
 
 #### 13.9 Door Abstraction (`IPortalDoorSource`)
 
@@ -7689,7 +8742,7 @@ Naïve Dijkstra over 200 zones + 400 portals is O(V·E) per solve, per source. T
 |----------------------------------|-------------------------------------------------------------------------------------------------------|
 | `AudioManager` singleton         | Read-only consumer. Propagation does not modify AudioManager or add RTPC/state requirements.          |
 | `SetRTPC` / `IRTPCListener`      | Reserved for global/weather parameters. Propagation drives per-emitter `AudioSource.volume` directly. |
-| `AudioBus` + `AudioMixerGroup`   | AmbientEmitters route through a designated Ambience mixer group. Bus ducking and master fades still apply. |
+| `AudioBus` + `AudioMixerGroup`   | AmbientEmitters route through a designated Ambience mixer group, whose own volume and effects apply. Pepper's bus volume, ducking, player volume and master volume don't reach them (§13.7). |
 | `AudioState`                     | Not wired in — designers can still author "Player_Outdoors" states that tweak the ambience bus.       |
 | `AudioManager.OcclusionPerf`     | AmbientEmitters bypass the pool (no double-filtering). SFX voices that opt in via the container's `Use Propagation` flag compose propagation cutoff with their raycast cutoff (most-muffled-wins). |
 | `AudioMultiPositionEmitterParent`| Orthogonal. Future `AmbientSource` refinement could delegate source-position selection to one.       |
@@ -7708,14 +8761,14 @@ Known limits:
 
 1. **One path per source by default.** With `Max Paths Per Source` at 1 (the default, on `PropagationManager`) the solver voices one path per source: if rain leaks through both a window and an open skylight, you hear it through whichever has lower transmission loss. Raise it (up to 6) to voice several paths at once, each through a different opening on the listener's side and each with its own emitter, so watch `Max Ambient Emitters`. While the listener stands inside a portal's trigger (the blend region), each side still uses one path.
 2. **No diffraction.** Real sound bends around corners; the solver assumes straight-line zone adjacency. For small spaces this is rarely noticeable; for huge open-plan spaces you may want to subdivide into more zones.
-3. **No raycast occlusion on AmbientEmitters.** AmbientEmitter routing is purely zone/portal topology — the pooled persistent voices do not participate in `AudioManager.OcclusionPerf`'s raycast pass. SFX voices opted into `Use Propagation` *do* compose both (propagation cutoff + raycast cutoff, min-wins). If you need clutter-based occlusion on top of an ambient bed (e.g. a crate blocking line of sight to the emitter), model the bed as an SFX-event-driven loop rather than an `AmbientSource`.
+3. **No `OcclusionPerf` raycasts on AmbientEmitters.** AmbientEmitter routing is zone/portal topology — the pooled persistent voices do not participate in `AudioManager.OcclusionPerf`'s raycast pass. SFX voices opted into `Use Propagation` *do* compose both (propagation cutoff + raycast cutoff, min-wins). For something in the way of an ambient bed (e.g. a crate blocking line of sight to the emitter), tick **Enable Obstruction** on the `PropagationManager`: one ray per active emitter per frame, from the listener to the emitter, and when it's blocked the bed drops by **Obstruction Attenuation Db** and its cutoff is held at or below **Obstruction Cutoff Hz**.
 4. **Blend factor updates at solve rate, not per-frame.** For extremely fast doorway traversals (sub-100 ms) you may want to raise `solveRateHz` toward 20–30. For walking speeds the default 15 Hz is imperceptible.
 5. **Box-shaped zones by default.** L-shaped zones work via multi-BoxCollider OR-union. For sphere/mesh-shaped zones, subclass `AudioZone` and override `ContainsPoint` / `ClosestSurfacePoint` — both are `virtual` for this reason.
 
 #### 13.15 Troubleshooting
 
 **Sound appears flat or doesn't propagate through doorways.**
-- Confirm zones and portals are registered: `Debug.Log(PropagationManager.Instance)` in play mode; inspector shows the manager component if auto-instantiated.
+- Confirm zones and portals are registered: `Debug.Log(PropagationManager.Instance)` in Play mode; inspector shows the manager component if auto-instantiated.
 - Zone colliders must have `isTrigger = true` (usually auto-forced). Check the physics layer matrix — if the listener's layer doesn't interact with the zone's layer, trigger events never fire.
 - `AudioListenerZoneTracker` must be on a GameObject with a Collider, usually the player root. On the camera that holds the `AudioListener` it never gets trigger events.
 
@@ -7730,7 +8783,7 @@ Known limits:
 - Spamming `OnChanged` every frame is fine — each fire triggers one re-solve, and the solve cost is modest — but prefer a threshold (e.g. `Δ ≥ 0.02`) to avoid redundant work during continuous animation.
 
 **First solve after loading is silent for ~150 ms.**
-- Fixed as of v2.3.0 — the culler's first tick runs immediately regardless of interval. If you still see this, confirm you're on v2.3.0 or later.
+- It shouldn't be: the culler's first tick runs immediately regardless of interval.
 
 ---
 
@@ -7781,7 +8834,7 @@ That's the slot pool. **One mixer group per slot, N slots per bus.** A pre-built
 
 #### 14.3 Authoring the Slot Layout
 
-Open **Window ▸ PepperSFX ▸ Mixing ▸ Occlusion Layout** to author the slot hierarchy:
+Open **Window > PepperSFX > Mixing > Occlusion Layout** to author the slot hierarchy:
 
 1. **Voice Mixer** — assign the project's voice mixer asset.
 2. **Occlusion Layout** — assign or create an `OcclusionLayout` ScriptableObject. This is where the per-bus slot map gets serialized; the runtime reads it at startup.
@@ -7789,9 +8842,9 @@ Open **Window ▸ PepperSFX ▸ Mixing ▸ Occlusion Layout** to author the slot
 4. **Slots Per Bus** — how many concurrent occluded voices each bus can host (default 6).
 5. **Scan, Auto-Create, Refresh** — walks the project for `AudioContainer` assets with `Use Occlusion`, `Allow Reverb Send` or `Use Propagation` turned on (any of the three takes a slot at play time, see §14.4) and `AmbientSource` components with `Use Occlusion = true` in the open scenes, collects the unique mixer groups they play through (a layer with `Uses Parent Output` counts its Blend's or Switch's group), and authors one `<BusName>_OcclusionLayer` child group per bus, each containing N slot groups (`<BusName>_Slot_00`, `_Slot_01`, …) with a Lowpass effect and exposed cutoff parameter on each.
 
-After Generate, the `OcclusionLayout` asset holds the layout. Drop it into `AudioManager` ▸ Occlusion Layout, and the runtime builds its slot pools from it at `Awake`.
+After **Scan, Auto-Create, Refresh**, the `OcclusionLayout` asset holds the layout. Drop it into `AudioManager` > Occlusion Layout, and the runtime builds its slot pools from it at `Awake`.
 
-The "Scan only" button runs the same scan without mutating the mixer — useful for sanity-checking which buses *would* be authored without committing changes.
+The **Scan only (no mixer changes)** button runs the same scan without mutating the mixer — useful for sanity-checking which buses *would* be authored without committing changes.
 
 #### 14.4 Container Opt-In Flags
 
@@ -7807,7 +8860,7 @@ A voice acquires a slot when its container opts into any of three features:
 
 A container with none of the three feature flags routes voices directly to its bus (no slot). A container with at least one feature flag tries to acquire a slot when it plays; the AcquireOcclusionSlot call is upfront, before the AudioSource's `Play()`, because mid-playback `outputAudioMixerGroup` reassignment is click-prone in Unity.
 
-**Pool exhaustion**: if all slots on the bus are in use when a new voice tries to acquire, `AcquireOcclusionSlot` returns null and the voice routes directly to the bus (no low-pass, no reverb sends; occlusion's and propagation's volume drop still applies, since it's written to the voice, not the mixer). A throttled warning is logged once per second per bus — bump Slots Per Bus on the layout asset if you see this consistently.
+**Pool exhaustion**: if all slots on the bus are in use when a new voice tries to acquire, `AcquireOcclusionSlot` returns null and the voice routes directly to the bus (no low-pass, no reverb sends; occlusion's and propagation's volume drop still applies, since it's written to the voice, not the mixer). A throttled warning is logged once per second per bus — if you see this consistently, raise **Slots Per Bus** in the Occlusion Layout window and press **Scan, Auto-Create, Refresh**.
 
 #### 14.5 Runtime Lifecycle
 
@@ -7861,7 +8914,7 @@ For voices with `Use Occlusion = true`, the `OcclusionUpdate` coroutine fires a 
 
 **Multi-ray partial occlusion** (`Occlusion Ray Count > 1`, default 3): fans N rays toward N points spread perpendicular to the listener→source axis at the source end, with spread width `Occlusion Ray Spread Meters` (default 0.5 m). Counts how many of the N rays are blocked, computes a fraction, and lerps gain/cutoff targets by that fraction. With `RayCount = 3` you get four discrete blocked levels (0/3, 1/3, 2/3, 3/3) which the per-frame smoother rides over for perceptually continuous edge transitions — walking past a wall edge produces a gradient instead of a 10 dB step.
 
-This is **edge diffraction approximated**: when the listener is behind a wall whose far edge is near the source, the wall-side ray is blocked but the edge-side ray clears, producing a partial occlusion fraction that crossfades the source up as you walk into line of sight. It's not a true geometric diffraction solver, but it sidesteps the worst artefact of binary occlusion (the "sudden snap" as the listener crosses an edge) at the cost of N raycasts instead of 1.
+This is **edge diffraction approximated**: when the listener is behind a wall whose far edge is near the source, the wall-side ray is blocked but the edge-side ray clears, producing a partial occlusion fraction that crossfades the source up as you walk into line of sight. It's not a true geometric diffraction solver, but it sidesteps the worst artifact of binary occlusion (the "sudden snap" as the listener crosses an edge) at the cost of N raycasts instead of 1.
 
 Raycasts run with `QueryTriggerInteraction.Ignore` so `AudioZone` and `AudioPortal` trigger volumes don't act as occluders. The source's own collider hierarchy and the listener's collider hierarchy are filtered out, so the emitter's primitive and the player's capsule don't self-occlude the line.
 
@@ -7903,13 +8956,13 @@ Smoothing is framerate-independent: `k = 1 - exp(-dt / tau)`, then `current = le
 
 **Keep the two taus close to each other.** Large mismatches read as "the tone opens before the volume" (or vice versa) across an occlusion edge. The defaults (0.06 gain, 0.04 cutoff) are deliberately close.
 
-**Unity's own `AudioSource.volume` ramp**: Unity applies its own ~40 ms ramp on every `volume` write at default DSP buffer size. That sets a floor on how snappy occlusion gain can feel regardless of our smoother. Set Project Settings ▸ Audio ▸ DSP Buffer Size to "Best Latency" to drop the floor to ~10 ms; designers chasing sub-50 ms perceived occlusion will need this.
+**Unity's own `AudioSource.volume` ramp**: Unity applies its own ~40 ms ramp on every `volume` write at default DSP buffer size. That sets a floor on how snappy occlusion gain can feel regardless of our smoother. Set Project Settings > Audio > DSP Buffer Size to "Best Latency" to drop the floor to ~10 ms; designers chasing sub-50 ms perceived occlusion will need this.
 
 #### 14.9 Performance & Scaling
 
 - **OcclusionUpdate cost**: `realVoiceCount × occlusionRayCount` raycasts per tick. At default settings (5 Hz × 3 rays × 20 voices = 300 rays/sec ≈ 5 raycasts per frame at 60 fps), this is negligible. Raycasts are microseconds each.
 - **LateUpdate cost**: O(realVoiceCount) per frame for the smoother. One mixer SetFloat per voice with a slot. Tens of voices is free; hundreds is still cheap.
-- **Pool sizing**: `defaultOcclusionSlotsPerBus` (default 6) means up to 6 concurrent occluded voices per bus. A scene firing more than 6 footsteps simultaneously on one bus will see pool exhaustion warnings — bump to 8–12 if needed. The cost per extra slot is a mixer group + one Lowpass effect + one exposed parameter, negligible at runtime.
+- **Pool sizing**: **Slots Per Bus** in the Occlusion Layout window (default 6) means up to 6 concurrent occluded voices per bus. A scene firing more than 6 footsteps simultaneously on one bus will see pool exhaustion warnings — bump to 8–12 if needed. The cost per extra slot is a mixer group + one Lowpass effect + one exposed parameter, negligible at runtime.
 - **Allocation-free** in the hot path: slot acquisition is queue dequeue (O(1), no allocation); cutoff writes are direct mixer calls.
 
 #### 14.10 Design Limits
@@ -7917,7 +8970,7 @@ Smoothing is framerate-independent: `k = 1 - exp(-dt / tau)`, then `current = le
 1. **Slot exhaustion → no low-pass fallback.** When the pool is empty, new voices play through the bus directly (no slot, no low-pass; they still get quieter behind walls). This is intentional — graceful degradation beats failing to play. Watch the console for the throttled exhaustion warning and bump slots per bus accordingly.
 2. **Multi-ray is not true diffraction.** It approximates edge softening for the most common case (wall with a near edge) but doesn't handle wraparound, multiple reflections, or frequency-dependent diffraction.
 3. **Mixer is the cutoff source of truth.** There's no per-voice cached "current cutoff" — `LateUpdate` reads back via `voiceMixer.GetFloat` and lerps. Other code that writes to the same exposed parameter (a custom inspector slider during play, an editor script) will interleave with the smoother.
-4. **One layout per project.** The slot pool architecture assumes a single voice mixer. Multi-mixer projects need separate AudioManagers (rarely needed).
+4. **One layout per project.** The slot pool architecture assumes a single voice mixer, and only one Audio Manager runs at a time (a second one removes itself), so occlusion slots on several mixers aren't supported.
 
 #### 14.11 Troubleshooting
 
@@ -7925,11 +8978,11 @@ Smoothing is framerate-independent: `k = 1 - exp(-dt / tau)`, then `current = le
 - If they still get quieter behind walls, the rays work and only the slot is missing: the volume drop doesn't need one, the low-pass does.
 - Is `Voice Mixer` assigned on AudioManager? Without it, slot pools never build and the warning at `Awake` will tell you so.
 - Is `Occlusion Layout` assigned? Same diagnosis path.
-- Did you re-run the Occlusion Layout Builder after adding the container? Containers added since the last Generate aren't in the layout yet.
+- Did you press **Scan, Auto-Create, Refresh** in the Occlusion Layout window again after adding the container? Containers added since the last scan aren't in the layout yet.
 - Inspect `AudioManager.OcclusionSlotPoolsReady` at play time — false means slot pools didn't build (mixer-layout mismatch, empty layout, etc.).
 
 **Console says `Occlusion slot pool exhausted on bus 'X'`.**
-- Self-explanatory: more concurrent occluded voices on that bus than slots configured. Increase `Slots Per Bus` on the layout asset and re-run Generate. The default 6 is sized for typical SFX density; weapon-heavy or footstep-dense scenes can want 10–16.
+- Self-explanatory: more concurrent occluded voices on that bus than slots configured. Raise **Slots Per Bus** in the Occlusion Layout window and press **Scan, Auto-Create, Refresh**. The default 6 is sized for typical SFX density; weapon-heavy or footstep-dense scenes can want 10–16.
 
 **Console says `... on bus 'X', which has no slots in the Occlusion Layout`.**
 - A container with `Use Occlusion`, `Allow Reverb Send` or `Use Propagation` played through a bus the layout has no slots for (`AudioManager.GetVoice`, once per bus, only when a layout is assigned). The layout predates that bus needing slots: re-run **Scan, Auto-Create, Refresh** (§14.3).
@@ -7938,10 +8991,10 @@ Smoothing is framerate-independent: `k = 1 - exp(-dt / tau)`, then `current = le
 - If the voice has a slot, the click is almost never from the system — check clip authoring (leading sample boundary, encoder pre-roll). If you can repro on a slotless container by toggling `Use Occlusion`, file a bug.
 
 **Bus routing looks wrong in the mixer.**
-- After Generate, each slot's mixer group should be a child of `<BusName>_OcclusionLayer`, which is a child of the user-authored bus. If you see slots floating at the master root or under a different bus, the layout asset is stale relative to the current mixer — re-run Generate.
+- After **Scan, Auto-Create, Refresh**, each slot's mixer group should be a child of `<BusName>_OcclusionLayer`, which is a child of the user-authored bus. If you see slots floating at the master root or under a different bus, the layout asset is stale relative to the current mixer — press it again.
 
 **A specific container's voices ignore occlusion entirely.**
-- Confirm the container has `Use Occlusion = true`. Confirm its `Mixer Group` is set to a bus that appears in the layout asset's bus list (containers whose bus isn't in the layout will be skipped silently at runtime, since there's no pool for that bus).
+- Confirm the container has `Use Occlusion = true`. Confirm its `Mixer Group` is set to a bus that appears in the layout asset's bus list (a container whose bus isn't in the layout gets no slot: the warning above is logged once per bus, and its sounds still get quieter behind walls, only with no low-pass).
 
 ---
 
@@ -7953,7 +9006,7 @@ The "wet path" complement to the occlusion chapter. Where chapter 14 controlled 
 
 A single global reverb sounds wrong everywhere. A bathroom and a cathedral need very different decay times, reflection densities, and room sizes; sticking one preset across the whole game means most rooms feel like the same generic space. Per-zone reverb fixes that — but naively, in two distinct ways that don't compose.
 
-**Approach 1: per-source reverb.** Each ambient bed and each SFX voice carries its own reverb settings. Right for ambient beds that should sound like the room they originate in (rain heard *through a window* should carry the outdoor character, not the room's). Wrong for SFX that should sound like the room the *source* is in (a gunshot fired in the bathroom should keep its bathroom-reverb tail even when the listener walks into the hallway). And expensive: N reverb instances running simultaneously.
+**Approach 1: per-source reverb.** Each ambient bed and each SFX voice carries its own reverb settings. Right for ambient beds that should sound like the room they originate in (rain heard *through a window* should carry the outdoor character, not the room's). Wrong for SFX that can be fired in any room: a gunshot carries one reverb, so it sounds the same in the bathroom and in the cathedral. And expensive: N reverb instances running simultaneously.
 
 **Approach 2: per-listener reverb.** A single reverb whose settings update based on the room the listener is currently in. Cheap (one reverb), and right for some sounds — but completely wrong for "a gunshot fired in the bathroom while the player is in the hallway should still sound like a bathroom gunshot." This approach makes every active sound sound like wherever the listener happens to be standing.
 
@@ -7962,7 +9015,7 @@ Neither is correct alone. Real acoustics combine both:
 - **Routing is source-driven**: a voice's contribution goes to the reverb of the room it's *physically in*.
 - **Character is room-driven**: each reverb bus represents one acoustic space, and its parameters don't change just because the listener walked to a different room.
 
-The Reverb Send Bus subsystem implements this split. **Source-side: which bus a voice sends to is determined by the voice's zone.** **Listener-side: each bus's character is its own — defined by the bus's `ReverbSendBus` asset, the single source of truth.** Walking from the bathroom to the cathedral doesn't change which bus the bathroom gunshot is sending to — and doesn't change what the bathroom bus sounds like. Only the listener's *audibility weight* to that bus changes (the muffled "I can still hear it through the wall" attenuation), and that's handled by the propagation subsystem feeding the source-side audibility cache.
+The Reverb Send Bus subsystem implements this split. **Source-side: which bus a voice sends to is determined by the voice's zone.** **Bus-side: each bus's character is its own — defined by the bus's `ReverbSendBus` asset, the single source of truth.** Walking from the bathroom to the cathedral doesn't change which bus the bathroom gunshot is sending to — and doesn't change what the bathroom bus sounds like. Only the listener's *audibility weight* to that bus changes (the muffled "I can still hear it through the wall" attenuation), and that's handled by the propagation subsystem feeding the source-side audibility cache.
 
 #### 15.2 Mental Model
 
@@ -7974,7 +9027,7 @@ The Reverb Send Bus subsystem implements this split. **Source-side: which bus a 
      AudioZone "Cathedral"  .ReverbBus = Reverb_Cathedral  ──►  send to Reverb_Cathedral bus
      AudioZone "Hallway"    .ReverbBus = (none)            ──►  no reverb sends from this zone
 
-   CHARACTER (listener-side) — set on the ReverbSendBus asset, the single source of truth:
+   CHARACTER (bus-side) — set on the ReverbSendBus asset, the single source of truth:
      ReverbSendBus "Reverb_Bathroom"   ──►  parametric params  OR  impulse response
      ReverbSendBus "Reverb_Cathedral"  ──►  parametric params  OR  impulse response
      (a bus's sound never depends on listener position or on any zone)
@@ -7988,7 +9041,7 @@ The Reverb Send Bus subsystem implements this split. **Source-side: which bus a 
 
 The clean separation between routing and character produces these expected behaviors:
 
-| Scenario                                                | Source-side (which bus) | Listener-side (bus character) | Audibility scaling |
+| Scenario                                                | Source-side (which bus) | Bus-side (bus character)      | Audibility scaling |
 |---------------------------------------------------------|-------------------------|-------------------------------|---------------------|
 | Listener in bathroom, gunshot in bathroom               | Bathroom                | Bathroom bus character        | 1.0 (same zone)     |
 | Listener in hallway, gunshot in bathroom (door open)    | Bathroom                | Bathroom bus character        | ~0.3 (portal loss)  |
@@ -8000,7 +9053,7 @@ The bathroom gunshot keeps sounding like a bathroom gunshot regardless of where 
 
 #### 15.4 The ReverbSendBus Asset
 
-One ScriptableObject per acoustic space identity in the project. Create via Project ▸ Create ▸ PepperSFX ▸ Buses ▸ Reverb Send Bus, name it after the room (e.g. `Reverb_Bathroom`).
+One ScriptableObject per acoustic space identity in the project. Create via Project > Create > PepperSFX > Buses > Reverb Send Bus, name it after the room (e.g. `Reverb_Bathroom`).
 
 Three layers of fields:
 
@@ -8025,7 +9078,7 @@ These parametric defaults apply only when `Use Convolution` is **off**. When it'
 | Field                   | Purpose                                                                                                  |
 |-------------------------|----------------------------------------------------------------------------------------------------------|
 | `Use Convolution`       | Off by default. When on, the bus uses a real impulse response (native convolution plugin) instead of the parametric SFX Reverb. The parametric fields above are ignored. |
-| `Impulse Response`      | The IR `AudioClip` to convolve with. Must be CPU-readable — set its import **Load Type** to *Decompress On Load* or *PCM*. Mono or stereo (downmixed to mono in v1). Required when `Use Convolution` is on, or the bus is silent. |
+| `Impulse Response`      | The IR `AudioClip` to convolve with. Must be CPU-readable — set its import **Load Type** to *Decompress On Load* (or its **Compression Format** to *PCM*). Mono or stereo (downmixed to mono in v1). Required when `Use Convolution` is on, or the bus is silent. |
 | `Convolution Wet Trim`  | Wet output trim in dB (range -80…+20). 0 = unity. The live, cheap level control for the convolution wet path. |
 
 A fourth convolution field, the IR *slot index*, is auto-assigned by Generate and hidden from the inspector — designers never set it.
@@ -8034,14 +9087,16 @@ The asset's **name is the bus id**. Sanitization strips characters that would pr
 
 #### 15.5 The ReverbSendBusRegistry Asset
 
-One per project. A flat list of every `ReverbSendBus` asset in the project, used by:
+One per project. A list of the `ReverbSendBus` assets your game uses, which you fill by hand. It's used by:
 
 - The runtime drivers, to enumerate which buses exist and which mixer parameters to write to.
-- The Occlusion Layout Builder, to author one Send effect per registered bus on every occlusion slot.
+- The Occlusion Layout window, to author one Send effect per registered bus on every occlusion slot.
 
-Create via Project ▸ Create ▸ PepperSFX ▸ Settings ▸ Reverb Send Bus Registry. Open the Reverb Send Buses window (Window ▸ PepperSFX ▸ Mixing ▸ Reverb Send Buses) and click Refresh — the registry auto-populates from every `ReverbSendBus` asset in the project.
+Create via Project > Create > PepperSFX > Settings > Reverb Send Bus Registry, then add every `ReverbSendBus` asset to its **Buses** list yourself: click **+** in the registry's Inspector and drag each asset in.
 
-Drop the registry into `AudioManager` ▸ Reverb Send Bus Registry. The runtime gates the reverb-sends driver on the registry being assigned and non-empty.
+Nothing fills the registry for you. The Reverb Send Buses window (Window > PepperSFX > Mixing > Reverb Send Buses) lists every bus in the project with its wiring checks; its Refresh updates that list, not the registry. A bus left out of the registry gets no Sends on the occlusion slots, no driven reverb settings and no impulse-response upload, and nothing warns you. So whenever you create, duplicate or delete a bus asset, update this list.
+
+Drop the registry into `AudioManager` > Reverb Send Bus Registry. The runtime gates the reverb-sends driver on the registry being assigned and non-empty.
 
 #### 15.6 Authoring Workflow (ReverbAutoCreator + Reverb Send Buses Window)
 
@@ -8051,12 +9106,12 @@ Two complementary editor UIs:
 
 | Button                    | What it does                                                                                                            |
 |---------------------------|-------------------------------------------------------------------------------------------------------------------------|
-| **Generate Mixer Group**  | Creates or finds the bus's mixer group and backfills `ReverbBus` on the SO. For a **parametric** bus: drops an SFX Reverb effect, writes the SO's parametric defaults to the target snapshot, and exposes the six runtime-driven parameters under schema names. For a **convolution** bus (`Use Convolution = on`): drops the native SFX Convolution Reverb plugin instead, assigns a free IR slot, and authors its IR Slot / Wet Trim / IR Gain params. Switching the toggle and re-generating auto-cleans the previous effect. Idempotent. |
-| **Validate Wiring**       | Read-only health check. Reports "Wiring OK" or a bullet list of issues (missing mixer, missing effect, missing exposed param, mismatched OutputDestination, ParentGroup mismatch). |
+| **Generate Mixer Group**  | Creates or finds the bus's mixer group and backfills `ReverbBus` on the SO. For a **parametric** bus: drops an SFX Reverb effect, writes the SO's parametric defaults to the target snapshot, and exposes the six runtime-driven parameters under schema names. For a **convolution** bus (`Use Convolution = on`): drops the native SFX Convolution Reverb plugin instead, assigns a free IR slot, and authors its IR Slot / Wet Trim / IR Gain params. Switching the toggle and re-generating auto-cleans the previous effect. The reverb always goes straight after the group's Receive, because the sends come in at the Receive and an effect above it never hears them. If a reverb sits above the Receive, Generate moves it below. Idempotent. |
+| **Validate Wiring**       | Read-only health check. Reports "Wiring OK" or a bullet list of issues: missing mixer, missing effect, missing exposed param, mismatched OutputDestination, ParentGroup mismatch, a reverb above its Receive (the bus then plays its sends dry), or another bus using the same mixer group. |
 | **Apply Params → Mixer**  | Pushes the SO's parametric values into the existing mixer effect without re-running the group/expose work. Use after tweaking parametric values on the SO that you want reflected on the mixer side. |
 | **Pull Params ← Mixer**   | Copies the mixer effect's current values back onto the SO. Use after tweaking the mixer-window sliders that you want reflected on the SO side. |
 
-**Project-wide window** — Window ▸ PepperSFX ▸ Mixing ▸ Reverb Send Buses:
+**Project-wide window** — Window > PepperSFX > Mixing > Reverb Send Buses:
 
 | Button                            | What it does                                                                       |
 |-----------------------------------|------------------------------------------------------------------------------------|
@@ -8067,18 +9122,31 @@ Two complementary editor UIs:
 
 Each row in the list shows the bus's name, its assigned Mixer, its assigned Bus group (or `(not generated)`), and any Validate issues (collapsible).
 
+**Duplicating a bus.** Duplicate a `ReverbSendBus` asset (Ctrl+D) and the copy becomes a bus of its own, with every setting copied:
+
+- Pepper makes it its own mixer group under the same parent, named after the copy, with its own exposed parameters and, for a convolution bus, an IR slot of its own.
+- The original and its group aren't touched.
+- The Console says when it's done.
+- Two steps stay yours, as for any new bus: add the copy to the Reverb Send Bus Registry, and click **Scan, Auto-Create, Refresh** in the Occlusion Layout window so the slots send to it.
+
+Pepper takes the copy to be the bus whose name isn't its group's name. If you renamed the original after generating it, Pepper can't tell which is the copy and changes nothing: the Console and Validate Wiring say so. Then clear the copy's Reverb Bus field and click **Generate Mixer Group** on it.
+
+In Play mode the copy is only unlinked from the original's group; click **Generate Mixer Group** on it afterwards.
+
 #### 15.7 Six Exposed Parameters, Not Fourteen
 
 Unity's SFX Reverb effect has 14 parameters. Generate exposes six:
 
 | Suffix              | Parameter                  | What it drives                                      |
 |---------------------|----------------------------|-----------------------------------------------------|
-| `_Wet`              | `Reverb` (late reverb dB)  | The diffuse tail level                              |
+| `_Wet`              | `Reverb` (late reverb, mB) | The diffuse tail level                              |
 | `_Decay`            | `Decay Time` (seconds)     | Reverb tail length                                  |
-| `_Room`             | `Room` (dB)                | Overall wet-signal gain                             |
-| `_RoomHF`           | `Room HF` (dB)             | High-frequency tilt on the wet path                 |
+| `_Room`             | `Room` (mB)                | Overall wet-signal gain                             |
+| `_RoomHF`           | `Room HF` (mB)             | High-frequency tilt on the wet path                 |
 | `_DecayHFRatio`     | `Decay HF Ratio` (ratio)   | How fast highs decay relative to mids               |
-| `_Reflections`      | `Reflections` (dB)         | Early reflections gain                              |
+| `_Reflections`      | `Reflections` (mB)         | Early reflections gain                              |
+
+The levels are in millibels (mB), as in Unity's SFX Reverb: 100 mB = 1 dB, so -10000 mB is silent.
 
 These match the 1:1 field set on `AudioReverbProfile` — they're the six parameters that **describe a room's identity in a way that varies meaningfully between rooms**. Cathedral and bathroom differ on these six.
 
@@ -8086,7 +9154,7 @@ The other eight (DryLevel, RoomLF, ReflectionsDelay, ReverbDelay, HFReference, L
 
 The exposed-parameter names follow the schema `Reverb_<BusName>_<Suffix>`. The constants live on `ReverbSendBus` (`SuffixWet`, `SuffixDecay`, …) so authoring and runtime can't drift out of name agreement.
 
-This whole six-parameter mechanism applies to **parametric** buses only. A convolution bus exposes no SFX Reverb params (its character is the impulse response) and is skipped by the listener-side driver — see §15.14.
+This whole six-parameter mechanism applies to **parametric** buses only. A convolution bus exposes no SFX Reverb params (its character is the impulse response) and is skipped by the bus-side driver — see §15.14.
 
 #### 15.8 The AudioZone Side
 
@@ -8098,13 +9166,13 @@ public AudioMixerGroup ReverbBus;       // routing target (source-side)
 
 - **`ReverbBus`** is the mixer group voices physically in this zone send to (when their container has `Allow Reverb Send = ✓`). Drag in the `ReverbBus` field from a `ReverbSendBus` asset. Leave null for zones that don't have a dedicated reverb (the source-side send is then skipped for sources in that zone).
 
-> **Source-of-truth note (changed 2026-05-21).** The zone no longer carries any reverb *character* — the old `AudioZone.ReverbProfile` field was removed. A bus's character lives entirely on its `ReverbSendBus` asset, which is now the single source of truth. To make a room "sound reverberant," tune the parameters (or assign an IR) on the bus asset, not on the zone. The zone only decides *which* bus voices route to (and, via `entryFadeMeters`, how that send fades across the zone boundary).
+> **Where a room's sound is set.** A zone carries no reverb *character*. A bus's character lives entirely on its `ReverbSendBus` asset. To make a room "sound reverberant," tune the parameters (or assign an IR) on the bus asset, not on the zone. The zone only decides *which* bus voices route to (and, via `entryFadeMeters`, how that send fades across the zone boundary).
 
 Multiple zones can feed the same bus (e.g. `Cathedral` and `Cathedral_Crypt` both pointing at `Reverb_Cathedral`) — useful for routing several rooms to one shared acoustic identity. Because character is now per-bus, **every zone feeding a given bus produces that bus's single character**; there is no per-zone variation on a shared bus. If you need two rooms to sound different, give them separate bus assets.
 
 #### 15.9 The Source-Side Runtime: `AudioManager.ReverbSends`
 
-The "which bus, how loud" half. Runs at `reverbSendsUpdateInterval` (default 50 ms = 20 Hz) from a coroutine alongside the listener-side driver. Per tick, per voice with a slot:
+The "which bus, how loud" half. Runs at `reverbSendsUpdateInterval` (default 50 ms = 20 Hz) from a coroutine alongside the bus-side driver. Per tick, per voice with a slot:
 
 1. **No container or `AllowReverbSend = false`**: every authored send on this slot gets silenced (so stale levels from a prior tick or prior voice don't leak).
 2. **`ExplicitReverbBus` set**: the explicit-bus short-circuit. The voice sends at its container's `ReverbSendLevelDb` to the explicit bus only; all other registered buses get silenced. Use for sounds that need fixed acoustic character regardless of where the listener stands — music, narrator VO, scripted UI tails, cathedral choir always sounding like a cathedral.
@@ -8118,7 +9186,7 @@ The per-tick `AudioMixer.SetFloat` on the slot's `SendLevelParams[bus.BusName]` 
 
 **Immediate-on-Play write**: `AudioContainer.ConfigureAudioSource` calls `WriteReverbSendsImmediate` synchronously, so a voice's first audio frame already carries correct reverb routing. Without this, transient sounds (gunshots, single footstep clicks) on static emitters would play dry for up to one driver tick.
 
-#### 15.10 The Listener-Side Runtime: `AudioManager.ReverbBusParams`
+#### 15.10 The Bus-Side Runtime: `AudioManager.ReverbBusParams`
 
 The "what does each bus sound like" half. Same coroutine, same cadence. Per tick, per registered bus:
 
@@ -8128,7 +9196,6 @@ The "what does each bus sound like" half. Same coroutine, same cadence. Per tick
 
 Each bus has one stable acoustic identity that never depends on listener position — only the source-side audibility (loudness) changes when the listener moves. Re-driving every tick (rather than once) is belt-and-suspenders against exposed-param fallback ambiguity; it's six `SetFloat`s per parametric bus, negligible for a handful of buses.
 
-> **Changed 2026-05-21.** This driver used to resolve a "canonical zone" per bus (listener's zone, else first-registered via `FindFirstZoneFeedingBus`, else SO defaults) and write *that zone's* `ReverbProfile`. The source-of-truth unification replaced all of that with the unconditional `bus.GetDefaultProfile` read above. `FindFirstZoneFeedingBus` is no longer used by this path.
 
 #### 15.11 Container Opt-Ins, Revisited
 
@@ -8146,7 +9213,7 @@ The `Reverb Send Level Db` slider on the container is the right place to dial in
 #### 15.12 Performance
 
 - **Reverb-sends driver cost**: O(voiceCount × busCount) per tick. Default 20 Hz × 32 real voices × (say) 5 buses = 3200 `SetFloat`s/sec. Negligible.
-- **Bus-params driver cost**: O(busCount) per tick — six `SetFloat`s per parametric bus, convolution buses skipped, no zone scan (the old `FindFirstZoneFeedingBus` walk was removed in the source-of-truth unification). 5 buses × 20 Hz ≈ 600 `SetFloat`s/sec. Negligible.
+- **Bus-params driver cost**: O(busCount) per tick — six `SetFloat`s per parametric bus, convolution buses skipped, no zone scan (the old `FindFirstZoneFeedingBus` walk is gone). 5 buses × 20 Hz ≈ 600 `SetFloat`s/sec. Negligible.
 - **Static-emitter cache**: `voice.CachedSourceZone` avoids the O(zoneCount) `GetZoneContainingPoint` walk every tick for voices marked `StaticEmitter`. Footsteps parented to the player don't get this — moving emitters re-resolve every tick.
 - **`reverbSendsUpdateInterval`** (default 0.05 s = 20 Hz) trades responsiveness for CPU. Drop to 0.02 s (50 Hz) only if you have fast projectiles crossing zone boundaries and have measured the CPU is fine.
 
@@ -8155,7 +9222,7 @@ The `Reverb Send Level Db` slider on the container is the right place to dial in
 1. **One reverb effect per bus.** The schema assumes a single SFX Reverb on each generated mixer group. Stacking multiple reverbs on a bus is possible but not surfaced through the SO; you'd lose the Apply/Pull round-trip with the SO and the auto-exposed parameter set.
 2. **Six driven parameters, eight static.** If you need `Diffusion` or `Density` to vary per-room, you'd extend `AudioReverbProfile` and add new `Suffix*` constants to `ReverbSendBus`. The architecture supports it; v1 just doesn't ship it.
 3. **One character per bus.** A bus has a single acoustic identity (its `ReverbSendBus` asset). Several zones can route to one bus, but they all get that one character — there is no per-zone variation on a shared bus, and no mixing-by-distance between zones. If two rooms must sound different, author two bus assets.
-4. **Convolution is Windows-only and in beta.** The native convolution path (§15.14) ships for Windows x64 only — macOS and consoles are Phase 4. It's feature-complete and build-validated for that scope, but carries known caveats: no runtime IR swap (the IR is fixed at author/scene-load time), ambient emitters can't render convolution (they fall back to inert parametric defaults — §15.14), and the convolver rebuilds on the audio thread (fine at load time, not yet ready for in-game IR changes).
+4. **Convolution is Windows-only and in beta.** The native convolution path (§15.14) ships for Windows x64 only — macOS and consoles aren't supported yet. It's feature-complete and build-validated for that scope, but carries known caveats: no runtime IR swap (the IR is fixed at author/scene-load time), ambient emitters can't render convolution (they fall back to inert parametric defaults — §15.14), and the convolver rebuilds on the audio thread (fine at load time, not yet ready for in-game IR changes).
 
 #### 15.14 Convolution Reverb (Windows, beta)
 
@@ -8163,7 +9230,7 @@ Convolution is the **alternative engine** for a reverb bus. Instead of Unity's p
 
 It's an **opt-in, per-bus** choice: parametric stays the cheap default for ordinary zones; convolution is the path for hero spaces.
 
-> **Status: beta, Windows x64 only.** Feature-complete and validated in a standalone Windows build, but see the caveats at the end of this section before relying on it. On every other platform a convolution bus is silent; see [Build Compatibility](#6-build-compatibility).
+> **Status: beta, Windows x64 only.** Feature-complete and validated in a standalone Windows build, but see the caveats at the end of this section before relying on it. On every other platform the plugin isn't there, and a convolution bus plays every sound sent to it **dry, at its send level**, on top of the sound's normal path; see [Build Compatibility](#6-build-compatibility).
 
 **When to use which:**
 
@@ -8177,10 +9244,10 @@ It's an **opt-in, per-bus** choice: parametric stays the cheap default for ordin
 **Authoring a convolution bus:**
 
 1. On the `ReverbSendBus` asset, tick **Use Convolution**. The parametric fields are ignored from here on.
-2. Assign an **Impulse Response** clip. Set its import **Load Type** to *Decompress On Load* or *PCM* so the CPU can read its samples — without this the runtime upload fails (`GetData failed`). Mono or stereo (downmixed to mono in v1); ~4 s at 48 kHz is a typical ceiling for SFX.
+2. Assign an **Impulse Response** clip. Set its import **Load Type** to *Decompress On Load* (or its **Compression Format** to *PCM*) so the CPU can read its samples — without this the runtime upload fails (`GetData failed`). Mono or stereo (downmixed to mono in v1); ~4 s at 48 kHz is a typical ceiling for SFX.
 3. Set **Convolution Wet Trim** (dB) to taste — this is the live, cheap level control for the wet path.
 4. Click **Generate Mixer Group** on the asset. This drops the native *SFX Convolution Reverb* plugin on the bus group (instead of SFX Reverb), assigns the bus a free IR slot, and authors the plugin's IR Slot / Wet Trim / IR Gain params.
-5. **Wire the send path** the same way as a parametric bus: run the Occlusion Layout Builder's **Auto-Create** so each slot gets a Send and the bus group gets a Receive. *Without this the bus is silent with no error* — see §15.6 / the workflow note. (This step is identical for parametric and convolution buses; convolution didn't change the send/receive plumbing.)
+5. **Wire the send path** the same way as a parametric bus: press **Scan, Auto-Create, Refresh** in the Occlusion Layout window so each slot gets a Send and the bus group gets a Receive. *Without this the bus is silent with no error* — see §15.6 / the workflow note. (This step is identical for parametric and convolution buses; convolution didn't change the send/receive plumbing.)
 
 **Runtime behavior:** the IR samples are uploaded into the plugin's slot table at `AudioManager` startup (`UploadConvolutionIRs()` in `Awake`). The slot table is volatile, so the IRs re-upload cleanly on every play / scene reload. The authored slot index + Wet Trim / IR Gain params live in the mixer asset; the IR *samples* come from this runtime upload. Nothing depends on driving exposed params from script at runtime.
 
@@ -8188,7 +9255,7 @@ It's an **opt-in, per-bus** choice: parametric stays the cheap default for ordin
 
 **Caveats (beta):**
 
-- **No runtime IR swap.** The IR is fixed once uploaded. Changing IRs during gameplay (zone-driven IR selection, crossfade) is Phase 4 and requires moving the convolver rebuild off the audio thread first.
+- **No runtime IR swap.** The IR is fixed once uploaded. Changing IRs during gameplay (zone-driven IR selection, crossfade) isn't supported yet: it needs the convolver rebuild moved off the audio thread first.
 - **Ambients can't render convolution.** `AmbientEmitter` uses a per-source *parametric* `AudioReverbFilter`, not the convolution plugin. An ambient whose listener-zone routes to a convolution bus gets that asset's (inert) parametric defaults — **not** the impulse response. Treat ambients as parametric-only for now, or route them through the bus's send/receive.
 - **Convolver rebuild is on the audio thread.** Fine because IRs only (re)assign at author / scene-load time, where the one-time hitch is inaudible. It would glitch if IRs swapped mid-gameplay — hence the no-runtime-swap caveat above.
 - **Malformed/empty IR clips aren't fully guarded yet.** Trust your IR clips; a bad clip's behavior is undefined pending an input-validation pass.
@@ -8206,7 +9273,7 @@ It's an **opt-in, per-bus** choice: parametric stays the cheap default for ordin
 - Did you run Generate on its `ReverbSendBus` asset? Until you do, the mixer group has no effect on it.
 - Click Validate Wiring on the asset. It'll list every missing piece.
 - Parametric bus: check the asset's `Room` value — at `-10000` mB the reverb is silent. Drag it toward 0 (the default).
-- Convolution bus: check it has an `Impulse Response` assigned and that the clip is CPU-readable (Load Type = Decompress On Load / PCM). See §15.14.
+- Convolution bus: check it has an `Impulse Response` assigned and that the clip is CPU-readable (Load Type Decompress On Load, or Compression Format PCM). See §15.14.
 
 **"The bus sounds like the wrong room."**
 - Character comes from the bus's own `ReverbSendBus` asset, not from any zone, so "wrong room" means the wrong *asset* is wired. Confirm the zone's `ReverbBus` points at the bus group you think it does, and that you tuned (or assigned the IR to) that same asset.
@@ -8225,7 +9292,7 @@ It's an **opt-in, per-bus** choice: parametric stays the cheap default for ordin
 
 ### 16. Audio Loading & Memory
 
-This chapter covers **how clip audio gets into memory and onto a voice** — the RAM footprint of your audio and when the cost of loading it is paid. It's entirely opt-in and tiered. The API surface lives in [API_REFERENCE.md → Loading](API_REFERENCE.md#loading).
+This chapter covers **how clip audio gets into memory and onto a voice** — the RAM footprint of your audio and when the cost of loading it is paid. It's entirely opt-in and tiered. The API surface lives in the [API Reference's Loading section](API_REFERENCE.md#loading).
 
 #### 16.1 Do I even need this?
 
@@ -8262,9 +9329,11 @@ The editor import pipeline (`Editor/AudioImport/`) stamps each clip's import set
 | Ambience | **Streaming** | Vorbis | no | few instances, long |
 | Dialogue | Compressed In Memory | Vorbis | no | many lines, decode on demand |
 
-**Your project's settings.** The presets live in an **Audio Import Settings** asset in your project (Create ▸ PepperSFX ▸ Settings ▸ Import Settings, anywhere under Assets). Until you make one, the code defaults above apply. The package ships none: an installed package is read-only, so one there couldn't be saved. With more than one, the first by path is used and the Console says which.
+**Your project's settings.** The presets live in an **Audio Import Settings** asset in your project (Create > PepperSFX > Settings > Import Settings, anywhere under Assets). Until you make one, the code defaults above apply. The package ships none: an installed package is read-only, so one there couldn't be saved. With more than one, the first by path is used and the Console says which.
 
-**Folder rules.** In the settings asset's **Folder Rules**, each rule is a name (its own category: "Engine loops", "Tyres"), a folder, whether it covers the folders below, and import settings. A clip imported into that folder **for the first time** gets the rule's settings, so engine loops dropped into `Assets/Audio/Cars/Engines` come in mono and Decompress On Load without a trip to the Import Manager. The most specific folder wins. Clips already in the project keep their settings, even when they are reimported, so a hand tweak is never undone; **Apply to Existing Clips** on a rule re-applies it. With no rules, imports are Unity's as before.
+**Folder rules.** In the settings asset's **Folder Rules**, each rule is a name (its own category: "Engine loops", "Tires"), a folder, whether it covers the folders below, and import settings. A clip imported into that folder **for the first time** gets the rule's settings, so engine loops dropped into `Assets/Audio/Cars/Engines` come in mono and Decompress On Load without a trip to the Import Manager. The most specific folder wins. Clips already in the project keep their settings, even when they are reimported, so a hand tweak is never undone; **Apply to Existing Clips** on a rule re-applies it. With no rules, imports are Unity's as before.
+
+**The Import Manager** (`Window > PepperSFX > Setup > Import Manager`) gives clips a category by hand. It lists the clips in the Unprocessed folder, the whole project or a folder you pick, plus any you drag onto the window. Pick a category for each clip in its row, or one for all the ticked clips with the buttons (keys **1** to **5**; **Shift** with the key applies it at once). **Apply** writes the category's settings and labels the clip. With **Add prefix to filename** it renames the clip (`SFX_door.wav`), and with **Move to Library folder** it moves the clip into the category's Library folder, as "name 1" if the name is taken. **Undo Last Batch** puts the last Apply back: names, folders, settings and labels. A clip that a folder rule imported shows its rule ("Rule: Engine loops") instead of a category. Apply Per-File Categories leaves it with the rule's settings, and a bulk category asks before replacing them. **Space** plays the selected clip at the Volume slider's level, and the arrow keys move through the list. None of these keys work while you type in the Search field.
 
 **The one authoring rule that bites people:** Streaming is **per-instance expensive** — a stream buffer plus disk reads *for every playing voice*. Right for music and long ambience (one or a few instances); **wrong** for a footstep or weapon pool firing many overlapping instances (many disk-streaming voices seeking at once → hitch). The presets already encode the right choice; the mistake is manually setting a short, frequently-fired SFX to Streaming.
 
@@ -8286,7 +9355,7 @@ AudioManager.Instance.WarmClips(clipList);                  // a set, loaded in 
 ```
 
 - `AmbientSource` warms its loop clip **automatically** on register, so an ambient bed that fades in is typically warm by the time it's audible.
-- Biggest win for **Dialogue** (Compressed-In-Memory — decoding a line otherwise hitches) and the **Ambience first-play**. For pure **Streaming** clips the gain is smaller — they stream at play regardless.
+- Biggest win for **Dialogue** (Compressed-In-Memory — decoding a line otherwise hitches). For **Streaming** clips (Music and Ambience by default) the gain is smaller — they stream at play regardless.
 - Finer control than the all-or-nothing `Preload Audio Data` import flag: you warm exactly the clips you're about to need, when you choose.
 
 > **Addressables blind spot:** the warmer operates on **direct, hard-referenced** clips only. An addressable-authored entry (null clip + address) is invisible to it. Its loading is owned by **bank preload** (§16.5), which loads both the clip and its audio data, so it doesn't need the warmer. Don't expect `WarmContainer` to warm converted (addressable) content.
@@ -8295,6 +9364,9 @@ AudioManager.Instance.WarmClips(clipList);                  // a set, loaded in 
 
 #### 16.5 Addressables backend
 
+> **Full version only**, with its Authoring window (§16.6) and the Loading Validator (§16.7). The import policy and the
+> warmer (§16.3–16.4) are in both.
+
 Requires **`com.unity.addressables`**. This loads and unloads the clip *objects* themselves by region, so only the current zone's audio is resident. The assembly (`SFXSystem.Addressables`) compiles automatically when the package is present; without it, everything here is dormant and the project runs on direct references — exactly like the netcode adapters (§17).
 
 **Setup:**
@@ -8302,10 +9374,10 @@ Requires **`com.unity.addressables`**. This loads and unloads the clip *objects*
 1. **Install** `com.unity.addressables` (Package Manager). The `SFXSystem.Addressables` assembly compiles automatically when present.
 2. **Mark the region's clips Addressable** and give them a shared **label** (e.g. `zone_crypt`) — easiest with the Authoring window (§16.6), which puts them in the label's own group, `Audio zone_crypt`, with one bundle per clip. By hand in the Addressables Groups window, **don't put every zone's clips in one group** with the default Bundle Mode (Pack Together): Unity unloads a bundle only as a whole, so leaving a zone would free nothing while you stand in another. Give each zone its own group, or set the group's **Bundle Mode** to **Pack Separately** (one bundle per clip). Pack Separately also frees the rest of a zone's clips while one of them, say a loop, plays on across the border. Measured in a test build with three zones: with Pack Separately, 7–11 MB of audio was loaded in any one zone against 26 MB for all three; with one shared group, every zone walked through stayed loaded, as much as loading all three up front.
 3. **Author the container entries as addressable.** Easiest is the **Addressable Audio Authoring** window (§16.6): select the containers, pick the label + address style, hit Convert. By hand: set each entry's **address** to the clip's Addressable address, exactly as the Addressables Groups window shows it, and its **clip** to **None**. Use the address, not the asset GUID (unless the address *is* the GUID): a zone bank loads its clips by address, and an entry keyed any other way never loads and stays silent. The Loading Validator flags such keys as unregistered. *Per entry it's either a direct clip or an address — a populated clip would eager-load and defeat the point.*
-4. **Add a `Zone Audio Bank`** component to the AudioZone's GameObject (Add Component ▸ *Audio ▸ Loading ▸ Zone Audio Bank*) and set its **Bank Label** to the label from step 2.
-5. **Put one `Addressable Audio Runtime`** component in your first scene (Add Component ▸ *Audio ▸ Loading ▸ Addressable Audio Runtime*); a bootstrap scene is ideal. It starts the backend, which installs the addressable clip source and preloads/releases each zone's bank as the listener enters/exits. The backend **persists across scene loads**, so you need only one. A runtime in a later scene finds it already running, logs that, and does nothing (the first runtime's settings apply).
+4. **Add a `Zone Audio Bank`** component to the AudioZone's GameObject (Add Component > *PepperSFX > Loading > Zone Audio Bank*) and set its **Bank Label** to the label from step 2.
+5. **Put one `Addressable Audio Runtime`** component in your first scene (Add Component > *PepperSFX > Loading > Addressable Audio Runtime*); a bootstrap scene is ideal. It starts the backend, which installs the addressable clip source and preloads/releases each zone's bank as the listener enters/exits. The backend **persists across scene loads**, so you need only one. A runtime in a later scene finds it already running, logs that, and does nothing (the first runtime's settings apply).
 
-Now a zone's clips **load on enter** and **unload (after a short linger) on exit**. A clip still playing when you leave a zone stays resident until the voice finishes — **no mid-play unload**, including across a scene load. When a scene unloads, its zones count as exited, so their banks release normally. After teleporting the listener, call `PropagationManager.ResyncListenerAfterTeleport()`: the zones you left release their banks, and the ones you land in load theirs.
+Now a zone's clips **load on enter** and **unload (after a short linger) on exit**. A clip still playing when you leave a zone stays resident until the voice finishes — **no mid-play unload**, including across a scene load. When a scene unloads, its zones count as exited, so their banks release normally. After teleporting the listener, call `PropagationManager.Instance.ResyncListenerAfterTeleport()`: the zones you left release their banks, and the ones you land in load theirs.
 
 **Voice-safe residency (the important part).** A zone's bank releasing on exit does **not** immediately unload a clip a voice is still playing — a looping ambience, or a one-shot tail ringing out as you cross the border. Residency is refcounted across three holders:
 
@@ -8321,7 +9393,7 @@ The actual unload fires only when that total hits **0**, and then only after a *
 
 #### 16.6 Authoring window — convert clips in one click
 
-**Window ▸ PepperSFX ▸ Loading ▸ Addressable Audio Authoring** does the whole "mark addressable + set address + assign label + null the direct clip" in one click, across Random / Sequence / Routing containers, and keeps the groups tidy afterwards — no Groups-window round-trip. It has two tabs.
+**Window > PepperSFX > Loading > Addressable Audio Authoring** does the whole "mark addressable + set address + assign label + null the direct clip" in one click, across Random / Sequence / Routing containers, and keeps the groups tidy afterwards — no Groups-window round-trip. It has two tabs.
 
 **Convert Containers**
 
@@ -8329,7 +9401,7 @@ The actual unload fires only when that total hits **0**, and then only after a *
 2. Set options (all in-window):
    - **Bank Label** — dropdown of existing labels, plus *New label…*. This is the bank a `ZoneAudioBank` loads. Optional.
    - **Group** — *Bank's own group* (the default) puts the clips in `Audio <label>`, made on first use with one bundle per clip, so a zone's clips unload when the listener leaves (§16.5 step 2). You can also pick an existing group or *New group…* (also one bundle per clip). If the group you pick packs everything into one bundle and already holds another bank's clips, the window warns you. It also warns when the group isn't in builds (a blank group made in the Addressables Groups window, or one with **Include in Build** off): its clips would play in the editor and be missing from a build.
-   - **Address Style** — how the key reads: *Label-scoped* (default) `<label>/<clip>` e.g. `Zone_Crypt/Add-S_1` (readable + organized); *Plain name* `Add-S_1`; *Asset path* `Assets/Audio/Add-S_1.wav`; *GUID* (rename-proof, unreadable). Collisions auto-resolve with a numeric suffix (`…_2`).
+   - **Address Style** — how the key reads: *Label-scoped* (default) `<label>/<clip>` e.g. `Zone_Crypt/Add-S_1` (readable + organized); *Plain name* `Add-S_1`; *Asset path* `Assets/Audio/Add-S_1.wav`; *GUID* (rename-proof, unreadable). Collisions auto-resolve with a numeric suffix (`…_2`). A clip that is already addressable keeps its address while a container or an Ambient Source plays it by that address (it gets the new bank label as well, so either bank loads it): renaming it would silence them.
 3. **Convert to Addressable** — marks each clip addressable (into the group, labeled), writes the readable address onto the container entry, nulls the direct clip. Undo-able for the containers; the Addressables entries stay.
 4. **Revert to Direct** — relinks the direct clips from their addresses and clears the addresses. Assets stay marked Addressable by default; tick **Revert: also remove from Addressables** (with a confirmation) to fully un-addressable them — only safe when nothing else uses those addresses.
 
@@ -8339,7 +9411,7 @@ The actual unload fires only when that total hits **0**, and then only after a *
 
 **Groups**
 
-Pick a group to see its audio clips, each marked **used ×N** or **unused**. Used means a container asset, or an `AmbientSource` in an open scene, points at the clip's address. Scripts, prefabs and closed scenes aren't searched, so check before removing an "unused" clip one of those plays.
+Pick a group to see its audio clips, each marked **used ×N** or **unused**. Used means a container asset, or an `AmbientSource` in an open scene, points at the clip's address. Scripts, prefabs and closed scenes aren't searched, so check before removing an "unused" clip one of those plays. The list follows edits to the open scenes a moment after you stop; in Play mode it's taken as Play starts, so press **Rescan** to count objects spawned since.
 
 - **Add Selected Clips** — puts the AudioClips selected in the Project into the group, with the chosen **Bank Label** (it starts as the label the group's clips share) and the Address Style from the other tab. Use it for a clip that isn't in a container, such as an ambience's loop: paste its address (the **Copy** button) into the AmbientSource's **Looping Clip Address**.
 - **Remove** (per clip) and **Remove Unused** — take clips out of Addressables to clear out old ones. The clip assets stay in the project. A removed clip that something still points at goes silent; the confirmation names who. Ctrl+Z doesn't undo it: add the clip again instead.
@@ -8351,7 +9423,7 @@ A clip asset you delete from the project leaves its Addressables group by itself
 #### 16.7 Diagnostics
 
 - **Precise miss warnings.** An address that can't resolve — **no backend active**, a **typo**, or an **unregistered** key — logs a precise, clickable, **once-per-address** warning instead of dropping silently. (An *expected* cold-drop — backend active, clip simply not preloaded yet — is not warned.)
-- **Loading Validator.** **Window ▸ PepperSFX ▸ Loading ▸ Loading Validator** → **Validate** scans every container asset and the open scene's `AmbientSource`s and reports: an address but no backend; an unregistered / typo'd address; an entry with *both* a clip and an address; addressable content but no `AddressableAudioRuntime` in the scene. Each finding has a **Select** button. The validator uses reflection, so it runs **even without the Addressables package installed**.
+- **Loading Validator.** **Window > PepperSFX > Loading > Loading Validator** → **Validate** scans every container asset, the open scenes and the Addressables groups and reports: an address but no backend; an unregistered / typo'd address; an entry with *both* a clip and an address; addressable content but no `AddressableAudioRuntime` in the scene. With the Addressables package installed it also reports a `Zone Audio Bank` with no Bank Label, a label no Addressables entry carries (labels match exactly, capitals included; it suggests the label when only capitals or spaces differ), or no `AudioZone` on its GameObject; a clip a container plays that has no bank label, or only labels no bank in the open scenes loads; and a group with audio clips that isn't in builds (an error when a container plays one of its clips: that sound is missing from every build; a warning when nothing does). Banks are only looked for in the open scenes: open the scenes with your zones first. A bank in a prefab or a closed scene isn't seen, so its clips show as warnings you can ignore. Each finding has a **Select** button. The validator uses reflection, so it runs **even without the Addressables package installed**.
 
 #### 16.8 How it works (architecture)
 
@@ -8378,7 +9450,7 @@ SFXSystem.Addressables  (gated by com.unity.addressables)
 - **Addressables backend:** covers Random / Sequence / Routing per-entry addresses, the `AmbientSource` pin path, diagnostics + validator, and the authoring window. Automated tests cover a playing voice keeping its clip loaded after the zone's bank releases, one clip shared by two zones, linger at zone borders, cold entries, teardown, the backend persisting across scene loads, and zone enter/exit staying paired through teleports and unloaded zones.
 - **Cold entries in a Sequence:** a cold entry drops that play, and the sequence stays on it, so the next play tries it again. With Auto Advance the run stops at that entry. Keep the zone's bank loaded before the sequence reaches it.
 - **Tested in a player build** (Windows, 6000.0.48f1): three zones, walked in and out. Only the zone you stand in stays loaded, a loop started in one zone keeps playing (and keeps only its own clip loaded) after you walk into the next, and nothing stays loaded outside the zones.
-- **Test unloading and memory in a build.** With the default Play Mode Script ("Use Asset Database"), Addressables in the editor loads straight from the AssetDatabase, and releasing a clip never actually unloads it. To see real unloads in the editor, build the content (Addressables Groups window ▸ Build ▸ New Build ▸ Default Build Script) and set Play Mode Script to "Use Existing Build"; rebuild the content after changing it. The memory you save only shows properly in a player build: make a Development Build and watch memory with Unity's Memory Profiler as you move between zones.
+- **Test unloading and memory in a build.** With the default Play Mode Script ("Use Asset Database"), Addressables in the editor loads straight from the AssetDatabase, and releasing a clip never actually unloads it. To see real unloads in the editor, build the content (Addressables Groups window > Build > New Build > Default Build Script) and set Play Mode Script to "Use Existing Build"; rebuild the content after changing it. The memory you save only shows properly in a player build: make a Development Build and watch memory with Unity's Memory Profiler as you move between zones.
 - **Out of scope (v1):** drop-on-cold (not defer-and-play-late) — keep zones preloaded; only the clip leaf is lazy (events/containers stay eager); zone-driven banks are one Addressables label per `AudioZone`.
 
 #### 16.10 Troubleshooting
@@ -8400,9 +9472,11 @@ SFXSystem.Addressables  (gated by com.unity.addressables)
 
 ### 17. Multiplayer (Netcode)
 
-Multiplayer support lets you **post a sound on one player's machine and have every player hear it** — without your audio code knowing which netcode stack the project uses, and without changing anything about how local audio works. The API surface lives in [API_REFERENCE.md → Netcode (Multiplayer)](API_REFERENCE.md#netcode-multiplayer).
+> **Full version only.**
 
-**Applies to:** `SFXSystem.Netcode` (Phases 0–7). **Verified backends:** FishNet v4 (Phases 0–7 on one PC and on two PCs over a real network) · Netcode for GameObjects (NGO) 2.x (light testing only so far, not the full check FishNet had; expect rough edges) · Mirror 96 or newer (new in 3.1.1: its automated host-mode tests pass, the checks with several players are still to do). **Planned:** NGO 1.x back-compat · position quantization.
+Multiplayer support lets you **post a sound on one player's machine and have every player hear it** — without your audio code knowing which netcode stack the project uses, and without changing anything about how local audio works. The API surface lives in the [API Reference's Netcode (Multiplayer) section](API_REFERENCE.md#netcode-multiplayer).
+
+**Applies to:** `SFXSystem.Netcode`. **Verified backends:** FishNet v4 (tested on one PC and on two PCs over a real network) · Netcode for GameObjects (NGO) 2.x (light testing only so far, not the full check FishNet had; expect rough edges) · Mirror 96 or newer (new in 3.1.1: its automated host-mode tests pass, the checks with several players are still to do). **Planned:** NGO 1.x back-compat · position quantization.
 
 #### 17.1 The one thing to understand first
 
@@ -8427,7 +9501,7 @@ The audio system never references a netcode package. You install **one** stack (
 - **Local echo:** the instigator plays the sound immediately (zero network latency); only *other* peers get it over the wire. No double-play.
 - **Authority:** server-authoritative relay — the client sends to the server, the server validates and relays to everyone else. (The adapter implements this; the core doesn't care.)
 - **Identity on the wire:** each `AudioEvent` has a **stable ID** (a build-deterministic number derived from the asset's GUID). Both ends resolve the same ID to the same event. *Events must have a captured ID to be networkable* — see §17.3 step 2.
-- **Seclusion:** delete the whole `Netcode` folder and your single-player game compiles and behaves identically. Networking is purely additive.
+- **Isolation:** delete the whole `Netcode` folder and your single-player game compiles and behaves identically. Networking is purely additive.
 - **Leaving it out without deleting it:** add `SFXSYSTEM_DISABLE_NETCODE` to **Project Settings > Player > Scripting Define Symbols**. Every multiplayer assembly (the core, its editor tools, its tests and the FishNet, NGO and Mirror adapters) is then left out of the build, so none of its code or statics reach your game, and updating the package doesn't bring the folder back. Nothing else changes. Useful when your game does its own networking (a racing game that sends car state, not sound events).
 
 | Layer | What it does |
@@ -8438,13 +9512,13 @@ The audio system never references a netcode package. You install **one** stack (
 
 #### 17.3 Quick Start
 
-**Step 1 — Install a netcode backend.** NGO: Package Manager → *Netcode for GameObjects*. FishNet: import from the Asset Store. Mirror: import from the Asset Store (version 96 or newer). The matching adapter (`SFXSystem.Netcode.Ngo` / `.FishNet` / `.Mirror`) enables itself. Install only **one** stack.
+**Step 1 — Install a netcode backend.** NGO: Package Manager > *Netcode for GameObjects*. FishNet: import from the Asset Store. Mirror: import from the Asset Store (version 96 or newer). The matching adapter (`SFXSystem.Netcode.Ngo` / `.FishNet` / `.Mirror`) enables itself. Install only **one** stack.
 
-**Step 2 — Give your events stable IDs.** Open **Window ▸ PepperSFX ▸ Multiplayer ▸ Audio Event IDs** and click **Capture All Missing IDs**. Every event needs a non-zero **Stable ID** to be networkable. Newly created events get one automatically on import; the sweep back-fills older ones.
+**Step 2 — Give your events stable IDs.** Open **Window > PepperSFX > Multiplayer > Audio Event IDs** and click **Capture All Missing IDs**. Every event needs a non-zero **Stable ID** to be networkable. Newly created events get one automatically on import; the sweep back-fills older ones.
 
-**Step 3 — Put the transport in your scene.** Create one networked object and add the matching transport component: NGO → `NetworkObject` + `NgoAudioTransport`; FishNet → `NetworkObject` + `FishNetAudioTransport`; Mirror → `NetworkIdentity` + `MirrorAudioTransport` (**Add Component ▸ PepperSFX ▸ Multiplayer**). **Exactly one** per session, on a persistent networked object (e.g. an `AudioNetwork` GameObject) — **not** on per-player objects. It must be **active** in the scene, and the scene saved. On Mirror, each client also needs a player object (§17.7).
+**Step 3 — Put the transport in your scene.** Create one networked object and add the matching transport component: NGO → `NetworkObject` + `NgoAudioTransport`; FishNet → `NetworkObject` + `FishNetAudioTransport`; Mirror → `NetworkIdentity` + `MirrorAudioTransport` (**Add Component > PepperSFX > Multiplayer**). **Exactly one** per session, on a persistent networked object (e.g. an `AudioNetwork` GameObject) — **not** on per-player objects. It must be **active** in the scene, and the scene saved. On Mirror, each client also needs a player object (§17.7).
 
-**Step 4 — (optional) Add settings & health-check.** Drop a **`NetworkAudioSettings`** component in the scene to opt into proximity culling, an authority validator, and the clock tunables (§17.5). With none present, sensible defaults apply (validation allow-all, culling off). Open **Window ▸ PepperSFX ▸ Multiplayer ▸ Network Audio Debug** in Play mode to watch live session/clock/loop state.
+**Step 4 — (optional) Add settings & health-check.** Drop a **`NetworkAudioSettings`** component in the scene to opt into proximity culling, an authority validator, and the clock tunables (culling in §17.4; every setting in the [API Reference](API_REFERENCE.md#netcode-multiplayer)). With none present, sensible defaults apply (validation allow-all, culling off). Open **Window > PepperSFX > Multiplayer > Network Audio Debug** in Play mode to watch live session/clock/loop state.
 
 **Step 5 — Post networked sounds.**
 ```csharp
@@ -8459,7 +9533,7 @@ AudioManager.Instance.PostEvent("ui_click");
 
 With no live session (single-player, not connected), `PostNetworkedEvent` gracefully falls back to a normal local play — so the same call works everywhere.
 
-> **Authoring note:** the per-event **Multiplayer** foldout in the `AudioEvent` inspector (§17.4) only appears once a netcode backend is installed. The fields it exposes live on the Runtime `AudioEvent` and are inert without the `Netcode` layer, so single-player projects stay uncluttered.
+> **Authoring note:** the per-event **Multiplayer** foldout in the `AudioEvent` inspector (§17.5) only appears once a netcode backend is installed. The fields it exposes live on the Runtime `AudioEvent` and are inert without the `Netcode` layer, so single-player projects stay uncluttered.
 
 #### 17.4 Local vs networked — the mental model
 
@@ -8477,7 +9551,7 @@ Every capability below stays descriptor-only — still no audio on the wire.
 ```csharp
 NetworkedAudioManager.PostNetworkedEvent("grenade_bounce", grenade.transform.position, grenade);
 ```
-The object needs a `NetworkObject`. Remote clients resolve its net-id and parent the voice to it; `position` is the spawn anchor **and** the fallback. If the object isn't resolvable yet (its spawn message may still be in flight), the sound is held for a short retry window (~0.5 s), then falls back to the static position — never a frozen sound at the origin, never an error.
+The object needs a `NetworkObject` (on Mirror, a `NetworkIdentity`). Remote clients resolve its net-id and parent the voice to it; `position` is the spawn anchor **and** the fallback. If the object isn't resolvable yet (its spawn message may still be in flight), the sound is held for a short retry window (~0.5 s), then falls back to the static position — never a frozen sound at the origin, never an error.
 
 **Shared loops you can stop (networked lifetime).** For a sound that must **start and later stop for everyone** — an alarm, a generator hum, a held ambience — use the loop API. It returns a handle:
 ```csharp
@@ -8486,9 +9560,9 @@ NetworkedSoundHandle alarm = NetworkedAudioManager.PostNetworkedLoop("alarm_loop
 NetworkedAudioManager.StopNetworked(alarm);
 ```
 - A **late joiner** automatically hears loops already running: the server keeps a registry of active loops and replays them to the new client only.
-- **Loop sync tiers** control the joiner's phase — authored per-event (Multiplayer foldout, *Loop Sync Tier*): **0 None** (joiner starts from the beginning; everyone free-runs); **1 Aligned at join** (joiner fast-forwards into the shared phase once, then free-runs); **2 Phase-locked** (continuously grid-anchored and gapless — stays in phase across all machines; use for musical/rhythmic loops). Tier 2 **requires variation parity** — leave *Independent Variation* off, or each client phase-locks a *different* clip (the inspector warns). *Only meaningful for a loop that repeats one clip; an auto-advancing Sequence container is meant to free-run (this guard is not yet tested).*
+- **Loop sync tiers** control the joiner's phase — authored per-event (Multiplayer foldout, *Loop Sync Tier*): **0 None** (joiner starts from the beginning; everyone free-runs); **1 Aligned at join** (joiner fast-forwards into the shared phase once, then free-runs); **2 Phase-locked** (continuously grid-anchored and gapless — stays in phase across all machines; use for musical/rhythmic loops). Tier 2 **requires variation parity** — leave *Independent Variation* off, or each client phase-locks a *different* clip (the inspector warns). *Only meaningful for a loop that repeats one clip; an event that doesn't loop (an auto-advancing Sequence, a one-shot clip) plays as a plain, free-running voice, and stops like any other networked loop.*
 
-  > **Tier 2 is experimental.** It is still under construction and shouldn't be relied upon in production in its current state. Two-PC testing shows it holding phase with no measurable drift over 15+ minutes, but a **late joiner can play one or two iterations out of phase** (then go briefly silent) before it locks on. Tiers 0 and 1 are unaffected.
+  > **Tier 2 is experimental.** It is still under construction and shouldn't be relied upon in production in its current state. Two-PC testing shows it holding phase with no measurable drift over 15+ minutes, but a **late joiner can play one or two iterations out of phase** (then go briefly silent) before it locks on. 3.1.3 fixes the likely cause (the loop was scheduled before the joiner's network clock had its first reading); this is still to be confirmed on two PCs. Tiers 0 and 1 are unaffected.
 - **Off-session** the same calls degrade to a plain local loop; the handle still stops it. Persistence is an **explicit** choice (this API), never inferred from a container's loop flag.
 
 **Same random variant on every client (variation parity).** A `RandomContainer` normally rolls independently per machine. Networked posts force the **same** variant — clip choice *and* the per-voice pitch/volume roll — on every client by default.
@@ -8504,7 +9578,7 @@ NetworkedAudioManager.PostServerEvent("round_start", Vector3.zero);          // 
 NetworkedSoundHandle hum = NetworkedAudioManager.PostServerLoop("reactor_hum", reactorPos, reactor);
 NetworkedAudioManager.StopNetworked(hum);                                    // server-authored stop → All
 ```
-Client-instigated relays run through a server-side **authority validator** first (assign `NetworkAudioSettings.ServerValidator` in code); reject → the sound is dropped for others (the instigator still heard its echo). A client can stop only loops it owns; server-authored loops can only be stopped by the server.
+Client-instigated relays run through a server-side **authority validator** first (assign `NetworkAudioSettings.ServerValidator` in code); reject → the sound is dropped for others (the instigator still heard its echo). A client can start and stop only its own loops (the server refuses a loop whose id isn't in the sender's own range, on every backend); server-authored loops can only be stopped by the server.
 
 **Proximity culling — *don't send*.** With culling on, the server sends a spatial (3D) sound **only to clients whose listener is within its audible radius** — the packet is *never sent* out of range. That halves fanout and closes an audio-wallhack. 2D sounds are never culled.
 ```csharp
@@ -8526,7 +9600,7 @@ Shown in the `AudioEvent` inspector only when a netcode backend is installed:
 | `Independent Variation (default)` | Default for `independentVariation` when a post passes `null`. |
 | `Loop Sync Tier` | 0 None / 1 Aligned-at-join / 2 Phase-locked (**experimental**, see §17.4). Tier 2 needs variation parity, Max Instances 0 (or at least 3), Cooldown 0, and — for a Routing or Blend that plays several clips at once — clips of equal length. The inspector warns about each. |
 
-`NetworkAudioSettings` (a scene component) holds the culling/clock config and the game-supplied hooks (`ListenerPositionProvider`, `ServerValidator`). See [API_REFERENCE.md → Netcode (Multiplayer)](API_REFERENCE.md#netcode-multiplayer) for the full member list.
+`NetworkAudioSettings` (a scene component) holds the culling/clock config and the game-supplied hooks (`ListenerPositionProvider`, `ServerValidator`). See the [API Reference's Netcode (Multiplayer) section](API_REFERENCE.md#netcode-multiplayer) for the full member list.
 
 #### 17.6 Musical sync — scheduled & quantized cues
 
@@ -8552,20 +9626,20 @@ NetworkedAudioManager.PostNetworkedQuantized("stinger", pos, Quantize.NextBar);
 
 #### 17.7 Per-backend notes
 
-**NGO (Netcode for GameObjects) 2.x** — Adapter `NgoAudioTransport`, gated on `com.unity.netcode.gameobjects` (`SFXSYSTEM_NGO`). In-scene `NetworkObject`s auto-spawn on server start. Late-join snapshot fires from `OnClientConnectedCallback` (NGO has no per-observer hook, so it relies on scene-object sync completing before the callback). Server id is 0 and remote clients start at 1. *NGO has had light testing only; the full Phase 4–7 sweep FishNet had is still to do. It compiles and coexists with FishNet.*
+**NGO (Netcode for GameObjects) 2.x** — Adapter `NgoAudioTransport`, gated on `com.unity.netcode.gameobjects` (`SFXSYSTEM_NGO`). In-scene `NetworkObject`s auto-spawn on server start. Late-join snapshot fires from `OnClientConnectedCallback` (NGO has no per-observer hook, so it relies on scene-object sync completing before the callback). Server id is 0 and remote clients start at 1. *NGO has had light testing only; the full check FishNet had is still to do. It compiles and coexists with FishNet.*
 
 **FishNet v4** — Adapter `FishNetAudioTransport`, gated on the `FISHNET` define. The transport's `NetworkObject` **must be active in the loaded scene** — it only registers once the object network-spawns (if a freshly added object doesn't spawn, save the scene). Late-join snapshot fires from `OnSpawnServer(NetworkConnection)` — per-observer, robust timing. Client ids can start at 0, so server-authored loop ids use a reserved `0xFFFFFFFF` owner namespace (handled for you).
 
 **Mirror 96 or newer** — Adapter `MirrorAudioTransport`, gated on Mirror's own `MIRROR_96_OR_NEWER` define. Put it on a scene object with a `NetworkIdentity` in your online scene, and save the scene (Mirror gives scene objects their ids when the scene is saved). It sets that identity to **Force Shown**, so interest management never hides it.
 
 - **Pepper client ids.** A Mirror client never learns its own connection id (only the server knows it), so the transport gives each player an id of its own when it joins: the host 0, then 1, 2, 3 …, never reused. Your `ListenerPositionProvider` and validator receive these ids. On the server, `TryGetConnection(clientId, out conn)` and `TryGetClientId(conn, out clientId)` translate between them and Mirror's connections; `conn.identity` is the player object. `JoinedClientIds` lists everyone who has joined.
-- **Joining.** A client asks to join when it loads the transport, and the server's answer brings its id and the late-join snapshot together. Until that answer arrives (one round trip), the client's networked sounds play locally only.
+- **Joining.** A client asks to join when it loads the transport, and the server's answer brings its id and the late-join snapshot together. Until that answer arrives (one round trip), the client's networked sounds play locally only. The host's own player joins a frame or two after hosting starts: loops the server starts before then reach it when it joins, but one-shots and cues posted in those frames don't (as on FishNet), so post a "server started" sound a frame later.
 - **A client needs a player object.** Mirror spawns scene objects, this one included, only for clients that have one. The NetworkManager's **Auto Create Player** (on by default) takes care of it. The server logs a warning about a client that stays without one for 5 seconds.
 - **The clock** is Mirror's predicted time minus half the round trip: "server now" on every machine. Mirror's own `NetworkTime.time` is deliberately behind and speeds up or slows down to catch up, so it isn't used.
 - **Latency.** The server sends once per send interval (the NetworkManager's **Send Rate**, 60 Hz by default), so a relayed sound can leave up to about 17 ms later than on FishNet. Raise Send Rate if that matters.
 - *New in 3.1.1. Its automated tests run a host (server and its own player in one process); the checks with several players are still to do.*
 
-> Run **one** backend at a time. Both adapters can be *present* in the project (each is gated), but you start a session with a single stack.
+> Run **one** backend at a time. All three adapters can be *present* in the project (each is gated), but you start a session with a single stack.
 
 #### 17.8 Current limitations (by design, for now)
 
@@ -8581,7 +9655,7 @@ NetworkedAudioManager.PostNetworkedQuantized("stinger", pos, Quantize.NextBar);
 #### 17.9 Extending: writing a new backend adapter
 
 1. Create a gated assembly under `Netcode/Adapters/<Stack>/` referencing `SFXSystem.Runtime`, `SFXSystem.Netcode`, and that stack's runtime assembly, constrained on the stack's define symbol.
-2. Implement `INetworkAudioTransport` on a networked behaviour: **Play** via the stack's RPCs in `Broadcast`, raise `OnEventReceived` on receipt, marshal the `emitter` GameObject to a net-id and implement `TryResolveEmitter`; **Stop** via `BroadcastStop` → `OnStopReceived`; **Scope `All`** originates directly to all clients + host (never a dedicated server); **Scheduled / transport** implement `BroadcastScheduled` / `BroadcastTransport` and raise `OnScheduledReceived` / `OnTransportReceived` / `OnLoopJoinReceived`, expose `ServerTime` + `RoundTripTime`; **Late join** replays `NetworkAudioRegistry.Snapshot(...)` to a joining client; **Register** with `NetworkAudioRouter.Register(this)` / `Unregister(this)` and pump `AudioEventReplicator.Tick()` + `NetworkClock.Tick()` from `Update`.
+2. Implement `INetworkAudioTransport` on a networked behavior: **Play** via the stack's RPCs in `Broadcast`, raise `OnEventReceived` on receipt, marshal the `emitter` GameObject to a net-id and implement `TryResolveEmitter`; **Stop** via `BroadcastStop` → `OnStopReceived`; **Scope `All`** originates directly to all clients + host (never a dedicated server); **Scheduled / transport** implement `BroadcastScheduled` / `BroadcastTransport` and raise `OnScheduledReceived` / `OnTransportReceived` / `OnLoopJoinReceived`, expose `ServerTime` + `RoundTripTime`; **Late join** replays `NetworkAudioRegistry.Snapshot(...)` to a joining client (the host's own player too), skipping each loop `NetworkAudioLoopCuller.AdmitJoiner(this, loop, joiner)` refuses (it culls by range, and always admits Tier 2); **Register** with `NetworkAudioRouter.Register(this)` / `Unregister(this)` and pump `NetworkClock.Tick()` and then `AudioEventReplicator.Tick()` from `Update`, in that order (the loop scheduler needs this frame's clock reading); on the server, refuse a client's loop unless `NetworkAudioRegistry.IsOwnedBy(instanceId, sender)`.
 3. Relay to everyone **except the sender** (it already played the local echo).
 4. If the stack's clients don't know their own id (Mirror is one), keep a `NetworkAudioPeerTable` on the server: it hands each player a Pepper id (host 0, then 1, 2, 3 …, never reused, never the reserved namespaces) for the server to send it. The Mirror adapter shows how.
 
@@ -8591,14 +9665,14 @@ The core and the audio runtime never change.
 
 | Symptom | Likely cause / fix |
 |---|---|
-| Sound plays locally but not on other clients | Transport component missing/inactive, or not on a spawned `NetworkObject`. Check **Network Audio Debug** — is the session Active? |
-| `'<event>' has no stable id` warning | Run **Audio Event IDs ▸ Capture All Missing IDs**. |
+| Sound plays locally but not on other clients | Transport component missing/inactive, or not on a spawned `NetworkObject` (`NetworkIdentity` on Mirror). Check **Network Audio Debug** — is the session Active? |
+| `'<event>' has no stable id` warning | Run **Audio Event IDs > Capture All Missing IDs**. |
 | Nothing networks at all | Backend not installed, or no `NetworkManager`/transport in the scene. |
 | Hearing the sound twice while testing | Multiplayer Play Mode plays *both* virtual players through one set of speakers (a flam). Expected; on real separate machines each player hears it once. |
-| A moving sound plays at a frozen point on remote clients | The emitter object has no `NetworkObject`, or isn't spawned/observed on that client — it fell back to the static position. |
+| A moving sound plays at a frozen point on remote clients | The emitter object has no `NetworkObject` (`NetworkIdentity` on Mirror), or isn't spawned/observed on that client — it fell back to the static position. |
 | A late joiner doesn't hear a running loop | Only `PostNetworkedLoop` sounds are snapshotted. On NGO, confirm the joiner synced the transport object before the snapshot fired (§17.7). |
 | `StopNetworked` doesn't silence remotes | Keep the `NetworkedSoundHandle` from `PostNetworkedLoop` and pass *that* handle. |
-| Culling on but everyone still hears everything | No `ListenerPositionProvider` assigned → culling is inert. Network Audio Debug ▸ Config Health flags this. |
+| Culling on but everyone still hears everything | No `ListenerPositionProvider` assigned → culling is inert. Network Audio Debug > Config Health flags this. |
 | A Tier-2 loop plays a different clip per client | The event has both *Loop Sync Tier 2* and *Independent Variation* on. Turn Independent Variation off (the inspector warns). |
 | A Tier-2 loop cuts out after a cycle or two | Each iteration is an ordinary post of the event, and they overlap. Max Instances 1–2 steals an iteration; a Cooldown rejects one. Use Max Instances 0 and Cooldown 0 (the inspector warns). |
 | A layered Tier-2 loop doubles up or gaps every cycle | The Routing/Blend plays clips of different lengths; the loop length comes from the first clip. Make the layers the same length (the inspector warns). |
@@ -8640,15 +9714,17 @@ static void SilenceServer()
 
 **AudioContainer:** ScriptableObject defining how audio clips are organized and played
 
+**Audio Emitter:** A component for an object that makes sounds (a car). Sounds posted on it read its parameter values
+
 **AudioEvent:** ScriptableObject triggering audio actions
 
-**AudioHandle:** Control interface for single voice playback
+**AudioHandle:** Control interface for one play of an event: every voice that play starts
 
-**AudioMultiHandle:** Control interface for multi-voice playback
+**AudioMultiHandle:** Control interface for a multi-position play (§8)
 
 **AudioPortal:** Propagation subsystem edge — connects two AudioZones and models an opening (door, window, archway) with transmission and low-pass cutoff driven by an optional IPortalDoorSource.
 
-**AudioVoice:** Single playing audio instance
+**AudioVoice:** A single playing audio instance
 
 **AudioZone:** Propagation subsystem node — a volume of world space tagged as one acoustic room. Supports multiple BoxColliders for L-shapes.
 
@@ -8658,21 +9734,25 @@ static void SilenceServer()
 
 **Decibel (dB):** Logarithmic unit of volume
 
-**Ducking:** Automatic volume reduction of target buses
-
 **DSP Time:** Digital Signal Processor time for sample-accurate scheduling
+
+**Ducking:** Turning target buses down for a while when a bus's ducking is triggered (§6.4)
 
 **GainStack:** Layered volume control system
 
+**Instance Limiting:** Maximum concurrent playbacks of the same event
+
 **IPortalDoorSource:** Interface any MonoBehaviour can implement to drive an AudioPortal's open/closed state. Decouples propagation from any specific project's door system.
 
-**Instance Limiting:** Maximum concurrent playbacks of same event
+**Listening point:** Where the game listens from, usually a camera, registered with `AudioManager.AddListeningPoint`. Pepper's distance-based features use it instead of searching the scene; with Spatial Mode = Pepper several weighted points pan and attenuate every 3D sound (split screen) (§9.3)
 
 **LOD:** In this system, the `enableLOD` switch for voice virtualization: once more than Max Real Voices are live, the least important voices are paused and tracked. There are no distance tiers.
 
-**Multi-Position:** Synchronized playback across multiple emitters
+**Multi-Position:** One sound played at several emitters at once, sample-locked or deliberately out of step (§8)
 
 **Occlusion:** Raycast-based sound blocking
+
+**Parameter:** A number the game sets and sounds read (RPM, speed, intensity). Defined by a Parameter asset (unit, range, default) or by name (§3.4)
 
 **Portal:** See AudioPortal.
 
@@ -8684,27 +9764,21 @@ static void SilenceServer()
 
 **RTPC:** Real-Time Parameter Control, dynamic audio parameter. The string API (`SetRTPC`) sets a parameter's global value by name (§3.4)
 
-**Parameter:** A number the game sets and sounds read (RPM, speed, intensity). Defined by a Parameter asset (unit, range, default) or by name (§3.4)
-
 **Scope (parameter):** Where a parameter value is stored: one play (a handle), one emitter, or global. A sound reads the first that has one
 
-**Audio Emitter:** A component for an object that makes sounds (a car). Sounds posted on it read its parameter values
-
-**Listening point:** Where the game listens from, usually a camera, registered with `AudioManager.AddListeningPoint`. Pepper's distance-based features use it instead of searching the scene; with Spatial Mode = Pepper several weighted points pan and attenuate every 3D sound (split screen) (§9.3)
+**Smoothing (slew):** How fast what sounds hear follows a newly written parameter value: Ease (seconds to close 95% of the gap) or Rate (units per second), set on the Parameter asset (§3.4)
 
 **Spatial Mode:** Who pans and attenuates 3D sounds: Unity (the default, from its AudioListener) or Pepper (from every listening point) (§9.3)
-
-**Smoothing (slew):** How fast what sounds hear follows a newly written parameter value: Ease (seconds to close 95% of the gap) or Rate (units per second), set on the Parameter asset (§3.4)
 
 **State:** Game mode affecting multiple audio parameters
 
 **Switch:** Conditional container selection
 
-**Virtualization:** Pausing a voice to save a real AudioSource while keeping its place in the clip, so it comes back where it would have been
+**Virtualization:** Silencing a voice while it keeps its place in the clip: its AudioSource is paused, so it doesn't use one of Unity's real voices, and it comes back where it would have been (§3.2)
 
-**Voice:** Playing audio instance
+**Voice:** A playing audio instance
 
-**Voice Stealing:** Stopping voice to make room for higher priority
+**Voice Stealing:** Stopping a voice to make room for a higher-priority one
 
 **Zone:** See AudioZone.
 
@@ -8769,7 +9843,8 @@ AudioManager.Instance.SetRTPC("CombatIntensity", 0.75f);
 
 **Multi-Position:**
 ```csharp
-AudioMultiHandle multiHandle = event.PostMultiPosition(emitterParent);
+// Sample-locked at every active emitter (posting the parent itself follows its Multi Position Type)
+AudioMultiHandle multiHandle = myEvent.PostMultiPosition(emitterParent.GetActiveTransforms());
 ```
 
 
@@ -8780,7 +9855,7 @@ AudioMultiHandle multiHandle = event.PostMultiPosition(emitterParent);
 ### Why Migrate?
 
 #### Current Pain Points (Resources-based)
-❌ Events MUST be in `Assets/Audio/Resources/Audio/Events/` (confusing, easy to mess up)
+❌ Events you post by name MUST be in `Assets/Audio/Resources/Audio/Events/` (confusing, easy to mess up)
 ❌ States MUST be in `Assets/Audio/Resources/Audio/States/`
 ❌ Resources folder increases build size
 ❌ No validation when placed incorrectly (silent failures)
@@ -8802,9 +9877,9 @@ AudioMultiHandle multiHandle = event.PostMultiPosition(emitterParent);
 
 1. Right-click in Project → `Create > PepperSFX > Settings > Audio Event Registry`
 2. Name it exactly: **"AudioEventRegistry"**
-3. Place in: `Assets/Audio/Resources/AudioEventRegistry.asset`
+3. Place it at the root of a Resources folder: `Assets/Audio/Resources/AudioEventRegistry.asset`, say (not in a subfolder of Resources)
 
-**Important:** The registry itself should be in a Resources folder so AudioManager can auto-find it at runtime.
+**Important:** A built game finds the registry only by that name, at the root of a Resources folder. In the editor, Play mode finds a registry anywhere in the project, so a misplaced or renamed one works in Play mode and is missing from the built game. Test in a build once.
 
 #### Step 2: Populate Registry from Existing Assets
 
@@ -8819,7 +9894,7 @@ Console output:
 
 #### Step 3: Test That Everything Still Works
 
-1. Enter Play Mode
+1. Enter Play mode
 2. Check Console for:
    ```
    Loading audio assets from AudioEventRegistry
@@ -8866,9 +9941,9 @@ Console output:
 ### Migration Checklist
 
 - [ ] AudioEventRegistry created
-- [ ] Registry placed in Resources folder
+- [ ] Registry named AudioEventRegistry, at the root of a Resources folder
 - [ ] Registry populated from Resources
-- [ ] Tested in Play Mode (sounds work)
+- [ ] Tested in Play mode and in a build (sounds work)
 - [ ] (Optional) Moved Events/States out of Resources
 - [ ] (Optional) Updated registry from entire project
 - [ ] Registry validated
@@ -8883,7 +9958,7 @@ Console output:
 |----------|--------------|
 | Registry exists | AudioManager uses registry (new way) |
 | No registry found | AudioManager uses Resources.LoadAll (old way) |
-| Both registry and Resources | Registry takes priority |
+| Both registry and Resources | Only the registry is used: Resources isn't scanned at all, so anything not in the registry isn't found by name |
 
 **This means:**
 - Old projects without registry continue working
@@ -8894,7 +9969,7 @@ Console output:
 
 ### Adding New Sounds After Migration
 
-#### Option 1: Quick Wizard (Recommended)
+#### Option 1: Sound Builder (Simple) (Recommended)
 1. `Window > PepperSFX > Authoring > Sound Builder (Simple)`
 2. Create sound assets
 3. Open `AudioEventRegistry`
@@ -8914,7 +9989,7 @@ Console output:
 
 #### Issue: "No AudioEvents found in Resources/Audio/Events"
 **Cause:** Registry not found, falling back to Resources.LoadAll
-**Fix:** Ensure registry is named "AudioEventRegistry" and placed in `Assets/Audio/Resources/AudioEventRegistry.asset`
+**Fix:** Ensure registry is named "AudioEventRegistry" and placed at the root of a Resources folder (`Assets/Audio/Resources/AudioEventRegistry.asset`). Seen only in a build? The editor finds a registry anywhere; a build doesn't.
 
 #### Issue: "Loaded 0 events" after migration
 **Cause:** Registry is empty
@@ -8960,42 +10035,13 @@ Console output:
 
 ---
 
-### Advanced: Custom Registry Locations
-
-If you don't want registry in Resources, you can manually assign it:
-
-```csharp
-// In your bootstrap script
-void Awake()
-{
-    var customRegistry = Resources.Load<AudioEventRegistry>("MyCustomPath/AudioEventRegistry");
-    // AudioManager will find it via Resources.Load
-}
-```
-
-OR create a custom singleton accessor:
-```csharp
-public class MyAudioConfig : MonoBehaviour
-{
-    [SerializeField] private AudioEventRegistry registry;
-
-    void Awake()
-    {
-        // Inject registry into AudioManager
-        // (requires minor AudioManager modification)
-    }
-}
-```
-
----
-
 ### Rollback Plan
 
-If migration causes issues, you can instantly rollback:
+If migration causes issues, you can roll back:
 
-1. Delete or move `AudioEventRegistry` out of Resources
-2. AudioManager will fallback to old `Resources.LoadAll` method
-3. Everything works as before
+1. Delete `AudioEventRegistry`. Moving it out of Resources isn't enough: the editor finds a registry anywhere in the project, so Play mode would still use it (a build wouldn't).
+2. If Step 4 moved Events and States out of Resources, move them back to `Resources/Audio/Events/` and `Resources/Audio/States/`: without a registry, posting by name and `SetState` look only there.
+3. AudioManager falls back to the old `Resources.LoadAll` method, and everything works as before
 
 **No code changes needed for rollback!**
 
@@ -9030,7 +10076,7 @@ If migration causes issues, you can instantly rollback:
 After migration:
 1. ✅ Update team documentation
 2. ✅ Use Sound Builder (Simple) for new sounds
-3. ✅ Consider removing Resources folders entirely
+3. ✅ Consider removing the Resources folders, all but the one that holds the registry
 4. ✅ Update registry when adding/removing Events
 
 ---
@@ -9058,12 +10104,29 @@ Convolution reverb ("Use Convolution" on a Reverb Send Bus) runs in a native plu
 
 Everywhere else (macOS, Linux, mobile, consoles, Web, Windows on ARM and 32-bit Windows):
 
-- **A convolution bus is silent.** The dry sound still plays; only that bus's reverb is missing.
+- **A convolution bus plays its input dry, at full send level.** Unity can't find the effect, so it plays the bus's mixer group as if the effect weren't there.
+  - Every sound sent to that bus comes out of it a second time, unprocessed, at its send level, on top of its normal sound.
+  - A sound with a 0 dB send is heard twice over, with no reverb tail.
+  - This was measured in a 64-bit Windows player built without the plugin. Other platforms are expected to behave the same way.
+  - Web is the exception: it runs no mixer effects or sends at all, so nothing reaches the bus (see [Web Builds](#web-builds)).
 - **Unity may log an error** about the missing mixer effect when the game starts.
 - **The impulse response isn't uploaded**, and a warning says so.
-- **The macOS and Linux editor** don't load the plugin either, so convolution buses are silent there while you work.
+- **The macOS and Linux editor** don't load the plugin either, so convolution buses play their input dry there too while you work.
 
-Parametric reverb (a Reverb Send Bus without "Use Convolution") works on every platform except Web. If your game ships anywhere other than 64-bit Windows, use parametric buses.
+Parametric reverb (a Reverb Send Bus without "Use Convolution") works on every platform except Web. If your game ships anywhere other than 64-bit Windows, use parametric buses there. If you keep a convolution bus, mute it on those platforms:
+
+1. In the Audio Mixer window, select the convolution bus's group. In the Inspector, right-click its Volume and choose **Expose … to script**, then name it in the mixer's Exposed Parameters list.
+2. At startup, set it to -80 dB everywhere the plugin can't run:
+
+```csharp
+using System.Runtime.InteropServices;
+
+bool convolutionRuns =
+    RuntimeInformation.IsOSPlatform(OSPlatform.Windows) &&
+    RuntimeInformation.ProcessArchitecture == Architecture.X64;
+if (!convolutionRuns)
+    mixer.SetFloat("CathedralVolume", -80f);   // the name you exposed
+```
 
 ### Web Builds
 
@@ -9092,7 +10155,7 @@ If Web is a main target, design the mix so it doesn't depend on muffling or reve
 
 ### Mobile
 
-Every feature works. Occlusion raycasts and the per-voice mixer effects cost more CPU on phones than on desktop. If Unity's Profiler shows audio or physics time climbing, lower **Max Real Voices**, raise **Occlusion Update Interval**, or lower **Occlusion Ray Count** on the AudioManager.
+Every feature works. Occlusion raycasts and the per-voice mixer effects cost more CPU on phones than on desktop. If Unity's Profiler shows audio or physics time climbing, lower **Max Real Voices**, raise **Occlusion Update Interval**, or lower **Occlusion Ray Count** on the AudioManager. The full version sets these, and the clips' sample rate and quality, per platform: see Settings per Platform (Manual §9.6).
 
 ### Requirements
 
@@ -9100,6 +10163,6 @@ Every feature works. Occlusion raycasts and the per-voice mixer effects cost mor
 
 ---
 
-*For API signatures and full type listings, see [API_REFERENCE.md](API_REFERENCE.md).*
+*For API signatures and full type listings, see the [API Reference](API_REFERENCE.md).*
 
-*SFX System v3.0.0 — Professional Audio Middleware for Unity*
+*SFX System — Professional Audio Middleware for Unity*

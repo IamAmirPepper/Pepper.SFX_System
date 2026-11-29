@@ -8,6 +8,12 @@ its notice go with every copy. If your game's build includes the plugin,
 include these notices with it too, for example in your credits or in a text
 file next to the game.
 
+In the full version, the Loudness Meter's PepperSFX Meter plugin
+(Metering/Editor/Plugins/x86_64/PepperSFXMeter.dll, the 64-bit Windows editor
+only) is built in part from the first of them, the Unity Native Audio Plugin
+SDK. It's never in a game's build, so nothing needs to go with your game for
+it.
+
 Everything else in Pepper.SFX is the author's own work.
 
 
